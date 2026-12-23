@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+
+# Virtual env
+venv/
+.venv/
+.venv
+env/
+.env/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Logs
+*.log
+
+# Test
+test/
+debug*
+
+# Private files
+assets/private/
+
+# Ritual
+prayer.wav
+prayer_upload.wav
+question.wav
+screen.png
+button.fifo
+
+# Corpus downloads (rebuilt by tools/fetch.py)
+corpus/raw/

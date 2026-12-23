@@ -1,0 +1,521 @@
+# Liturgical texts of the world's religions, for training a LoRA.
+#
+# One [[source]] per text. Everything here is public domain or openly licensed
+# (CC0 / CC-BY), so the corpus and the weights trained on it can be shared.
+# The README's source list is generated from this file by tools/build.py.
+#
+# Fields
+#   id, tradition, branch, title, by (translator or editor), year,
+#   license, url (where a person can see the source)
+#   fetch: exactly one of gutenberg / wikisource / sefaria / suttacentral / urls
+#   clean: start / end (regex; keep text from the first `start` match up to the
+#          first `end` match after it), cut (pairs of regexes; remove each span
+#          from the first to the next match of the second), drop (regexes; the
+#          matched text is removed), filter (a named routine in tools/build.py),
+#          unwrap (false keeps hard line breaks), notes (shown in the README)
+
+# ---------------------------------------------------------------- Christianity
+
+[[source]]
+id = "bcp-scotland-1912"
+tradition = "Christianity"
+branch = "Anglican"
+title = "The Book of Common Prayer, with the Scottish Liturgy"
+by = "Church of England / Episcopal Church in Scotland"
+year = "1662; Scottish edition 1912"
+license = "Public domain (US)"
+url = "https://www.gutenberg.org/ebooks/29622"
+gutenberg = 29622
+
+start = '^THE ORDER FOR\n+MORNING PRAYER\n+DAILY THROUGHOUT THE YEAR'
+end = '^(FROM THE CANONS\n+OF\n+THE SCOTTISH CHURCH|ARTICLES OF RELIGION)'
+drop = ['^\|[ \t]*']
+notes = "From Morning Prayer to the end of the occasional offices and Psalter; the calendar, lectionary tables and Thirty-Nine Articles are left out."
+[[source]]
+id = "early-liturgies-anf"
+tradition = "Christianity"
+branch = "Early Church"
+title = "Early Liturgies: St James, St Mark, the Holy Apostles (Addai and Mari)"
+by = "Ante-Nicene Fathers vol. VII, ed. Roberts, Donaldson & Coxe"
+year = "1886"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Ante-Nicene_Fathers/Volume_VII/Early_Liturgies"
+start = '^The Divine Liturgy of James'
+cut = [['^Footnotes$', '^The Divine Liturgy of the Holy Apostle|^The Liturgy of the Blessed|\Z']]
+[source.wikisource]
+pages = [
+  "Ante-Nicene Fathers/Volume VII/Early Liturgies/The Divine Liturgy of James the Holy Apostle and Brother of the Lord",
+  "Ante-Nicene Fathers/Volume VII/Early Liturgies/The Divine Liturgy of the Holy Apostle and Evangelist Mark, The Disciple of the Holy Peter",
+  "Ante-Nicene Fathers/Volume VII/Early Liturgies/The Liturgy of the Blessed Apostles",
+]
+
+[[source]]
+id = "orthodox-book-of-needs"
+tradition = "Christianity"
+branch = "Eastern Orthodox"
+title = "Book of Needs of the Holy Orthodox Church"
+by = "G. V. Shann (tr.)"
+year = "1894"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/71513"
+gutenberg = 71513
+
+start = '^PRAYERS ON THE FIRST DAY AFTER A CHILD IS BORN'
+cut = [['^FOOTNOTES$', '^THE LAYING ON OF HANDS']]
+[[source]]
+id = "greek-church-hymns"
+tradition = "Christianity"
+branch = "Eastern Orthodox"
+title = "Hymns of the Greek Church"
+by = "John Brownlie (tr.)"
+year = "1900"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/27848"
+gutenberg = 27848
+
+start = '^\{tes patroas doxes sou\}\n+\(\{kontakion\}\)'
+end = '^INDEX OF FIRST LINES'
+drop = ['^\(?\{[^}]*\}\)?,?[ \t]*$', ' ?\{[^}\n]*\}']   # transliterated Greek, may span lines
+[[source]]
+id = "catholic-manual-gahan"
+tradition = "Christianity"
+branch = "Roman Catholic"
+title = "The Complete Manual of Catholic Piety"
+by = "William Gahan (comp.)"
+year = "19th c."
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/62988"
+gutenberg = 62988
+
+start = '^Morning Prayer\.$'
+[[source]]
+id = "watts-hymns"
+tradition = "Christianity"
+branch = "Protestant"
+title = "Hymns and Spiritual Songs"
+by = "Isaac Watts"
+year = "1707"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/13341"
+gutenberg = 13341
+
+# -------------------------------------------------------------------- Judaism
+
+start = '^Hymns\.\n+Book 1\.'
+end = '^AN INDEX$'
+[[source]]
+id = "siddur-ashkenaz-metsudah"
+tradition = "Judaism"
+branch = "Ashkenazi"
+title = "Siddur Ashkenaz (weekday and Shabbat services)"
+by = "Avrohom Davis, after the Metsudah linear siddur, via Sefaria"
+year = "1981"
+license = "CC-BY"
+url = "https://www.sefaria.org/Siddur_Ashkenaz"
+[source.sefaria]
+title = "Siddur Ashkenaz"
+version = "Translation based on the Metsudah linear siddur, by Avrohom Davis, 1981"
+
+[[source]]
+id = "siddur-ashkenaz-community"
+tradition = "Judaism"
+branch = "Ashkenazi"
+title = "Siddur Ashkenaz (festivals, Selichot, Shabbat morning)"
+by = "Sefaria Community Translation"
+year = "21st c."
+license = "CC0"
+url = "https://www.sefaria.org/Siddur_Ashkenaz"
+notes = "Only the services the Metsudah translation above does not cover."
+[source.sefaria]
+title = "Siddur Ashkenaz"
+version = "Sefaria Community Translation"
+skip = ["Weekday/Shacharit", "Weekday/Maariv", "Weekday/Minchah", "Shabbat/Maariv",
+        "Shabbat/Kabbalat Shabbat", "Berachot/Birkat HaMazon", "Shabbat/Shabbat Evening"]
+
+[[source]]
+id = "siddur-edot-hamizrach"
+tradition = "Judaism"
+branch = "Sephardi / Mizrahi"
+title = "Siddur Edot HaMizrach"
+by = "Sefaria Community Translation"
+year = "21st c."
+license = "CC0"
+url = "https://www.sefaria.org/Siddur_Edot_HaMizrach"
+[source.sefaria]
+title = "Siddur Edot HaMizrach"
+version = "Sefaria Community Translation"
+
+[[source]]
+id = "haggadah"
+tradition = "Judaism"
+branch = ""
+title = "Pesach Haggadah"
+by = "Sefaria Edition"
+year = "21st c."
+license = "CC0"
+url = "https://www.sefaria.org/Pesach_Haggadah"
+[source.sefaria]
+title = "Pesach Haggadah"
+version = "Sefaria Edition"
+
+[[source]]
+id = "psalms-jps-1917"
+tradition = "Judaism"
+branch = ""
+title = "Psalms (Tehillim)"
+by = "Jewish Publication Society"
+year = "1917"
+license = "Public domain"
+url = "https://www.sefaria.org/Psalms"
+[source.sefaria]
+title = "Psalms"
+version = "The Holy Scriptures: A New Translation (JPS 1917)"
+chapter_label = "Psalm"
+
+# ---------------------------------------------------------------------- Islam
+
+[[source]]
+id = "quran-pickthall"
+tradition = "Islam"
+branch = ""
+title = "The Meaning of the Glorious Koran"
+by = "Marmaduke Pickthall (tr.)"
+year = "1930"
+license = "Public domain (US)"
+url = "https://www.gutenberg.org/ebooks/16955"
+gutenberg = 16955
+filter = "quran_pickthall"
+notes = "Pickthall's lines only, taken from Gutenberg's three-translation edition."
+
+# ------------------------------------------------------------------- Hinduism
+
+[[source]]
+id = "rigveda-griffith"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "The Hymns of the Rigveda"
+by = "Ralph T. H. Griffith (tr.)"
+year = "1896"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/The_Hymns_of_the_Rigveda"
+notes = "Book 10, Hymn 34 is left out: Wikisource editors have reworded it, so it is no longer Griffith's public-domain text. The editorial notes after Book 4, Hymn 27 are removed."
+cut = [
+  ['^1 The womb of the rain cloud', '^1\. ALLIED with thee'],      # notes to 4.27
+  ['^1\. SPRUNG from tall trees', '^1\. THESE fires associate'],  # reworded 10.34
+]
+replace = [['<A HREF="[^"]*">([^<]*)</A>', '\1']]   # stray errata links
+[source.wikisource]
+prefix = "The Hymns of the Rigveda/Book "
+match = "/Hymn \\d+$"
+
+[[source]]
+id = "atharvaveda-griffith"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "Hymns of the Atharva-Veda"
+by = "Ralph T. H. Griffith (tr.)"
+year = "1895"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Hymns_of_the_Atharva-Veda"
+notes = "Only Book 1 is transcribed on Wikisource; Whitney's complete translation there is mostly philological notes, so it is not used."
+drop = [' ?p\. [a-z]?\d+\b']
+[source.wikisource]
+prefix = "Hymns of the Atharva-Veda/Book "
+match = "/Hymn "
+
+[[source]]
+id = "yajurveda-black-keith"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "The Veda of the Black Yajus School (Taittiriya Samhita), Kanda I"
+by = "Arthur Berriedale Keith (tr.)"
+year = "1914"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/The_Veda_of_the_Black_Yajus_School"
+notes = "Only Kanda I is transcribed on Wikisource."
+drop = ['^[a-z] (?=\S)', '^[ivx]+\. \d+\. \d+\.$', '\[\d+\] ?', '^PRAPATHAKA [IVX]+$']
+[source.wikisource]
+pages = ["The Veda of the Black Yajus School/Kanda I"]
+
+[[source]]
+id = "bhagavad-gita-arnold"
+tradition = "Hinduism"
+branch = ""
+title = "The Song Celestial (Bhagavad-Gita)"
+by = "Edwin Arnold (tr.)"
+year = "1885"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/2388"
+gutenberg = 2388
+
+start = '^CHAPTER I$'
+[[source]]
+id = "upanishads-paramananda"
+tradition = "Hinduism"
+branch = "Vedanta"
+title = "The Upanishads"
+by = "Swami Paramananda (tr.)"
+year = "1919"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/3283"
+gutenberg = 3283
+
+filter = "verse_then_commentary"
+notes = "Verses and peace chants only; the translator's commentary is left out."
+# ------------------------------------------------------------------- Buddhism
+
+[[source]]
+id = "pali-chanting-sujato"
+tradition = "Buddhism"
+branch = "Theravada"
+title = "Paritta and daily chanting: Khuddakapatha and protective discourses"
+by = "Bhikkhu Sujato (tr.), SuttaCentral"
+year = "2018–2021"
+license = "CC0"
+url = "https://suttacentral.net/kp"
+[source.suttacentral]
+translator = "sujato"
+uids = ["kp1", "kp2", "kp3", "kp4", "kp5", "kp6", "kp7", "kp8", "kp9",
+        "sn56.11", "sn22.59", "sn35.28", "sn11.3", "an4.67",
+        "sn46.14", "sn46.15", "sn46.16", "dn32"]
+
+[[source]]
+id = "dhammapada-sujato"
+tradition = "Buddhism"
+branch = "Theravada"
+title = "Dhammapada"
+by = "Bhikkhu Sujato (tr.), SuttaCentral"
+year = "2021"
+license = "CC0"
+url = "https://suttacentral.net/dhp"
+[source.suttacentral]
+translator = "sujato"
+uids = ["dhp1-20", "dhp21-32", "dhp33-43", "dhp44-59", "dhp60-75", "dhp76-89", "dhp90-99",
+        "dhp100-115", "dhp116-128", "dhp129-145", "dhp146-156", "dhp157-166", "dhp167-178",
+        "dhp179-196", "dhp197-208", "dhp209-220", "dhp221-234", "dhp235-255", "dhp256-272",
+        "dhp273-289", "dhp290-305", "dhp306-319", "dhp320-333", "dhp334-359", "dhp360-382",
+        "dhp383-423"]
+
+[[source]]
+id = "diamond-sutra-gemmell"
+tradition = "Buddhism"
+branch = "Mahayana"
+title = "The Diamond Sutra"
+by = "William Gemmell (tr.)"
+year = "1912"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/64623"
+gutenberg = 64623
+
+start = '^THE DIAMOND SUTRA\n+\[Chapter 1\]'
+end = '^INDEX$'
+drop = ['^\[Chapter [\d a-z]+\]$']
+notes = "The translator's introduction and notes are left out."
+[[source]]
+id = "lotus-sutra-soothill"
+tradition = "Buddhism"
+branch = "Mahayana"
+title = "The Lotus of the Wonderful Law"
+by = "W. E. Soothill (tr.)"
+year = "1930"
+license = "Public domain (US)"
+url = "https://www.gutenberg.org/ebooks/79267"
+gutenberg = 79267
+
+start = '^THE LOTUS SUTRA\n\n(?!I\. )'
+end = '^GLOSSARY$'
+notes = "Soothill's abridged translation."
+[[source]]
+id = "shinran-wasan-beck"
+tradition = "Buddhism"
+branch = "Jodo Shinshu"
+title = "Buddhist Psalms (Shinran's wasan)"
+by = "S. Yamabe & L. Adams Beck (tr.)"
+year = "1921"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/7015"
+gutenberg = 7015
+
+start = '^LAUDING THE INFINITE ONE\n+1\. '
+replace = [['^\d+\. ', '']]
+# ------------------------------------------------------------------- Sikhism
+
+[[source]]
+id = "nitnem-macauliffe"
+tradition = "Sikhism"
+branch = ""
+title = "Japji, Rahiras and Sohila (daily prayers)"
+by = "Max Arthur Macauliffe (tr.)"
+year = "1909"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/The_Sikh_Religion/Volume_1"
+[source.wikisource]
+pages = ["The Sikh Religion/Volume 1/Japji", "The Sikh Religion/Volume 1/The Rahiras",
+         "The Sikh Religion/Volume 1/The Sohila"]
+
+# ------------------------------------------------------------ Zoroastrianism
+
+[[source]]
+id = "yasna-prayers-mills"
+tradition = "Zoroastrianism"
+branch = ""
+title = "Prayers from the Yasna (selections)"
+by = "L. H. Mills (tr.), in Sacred Books of the East, ed. Epiphanius Wilson"
+year = "1887; anthology 1900"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/12894"
+gutenberg = 12894
+
+start = '^SPELLS RECITED DURING THE CLEANSING'
+end = '^THE DHAMMAPADA'
+notes = "Short: the anthology prints only these prayers from the Yasna and Vendidad."
+[[source]]
+id = "visperad-mills"
+tradition = "Zoroastrianism"
+branch = ""
+title = "Visperad"
+by = "L. H. Mills (tr.), SBE vol. 31, via avesta.org"
+year = "1887"
+license = "Public domain"
+url = "https://www.avesta.org/visperad/vrsbe.htm"
+urls = ["https://www.avesta.org/visperad/vrsbe.htm"]
+
+skip_classes = ["NOTE"]
+drop = ['^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
+        '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$']
+[[source]]
+id = "khorda-avesta-darmesteter"
+tradition = "Zoroastrianism"
+branch = ""
+title = "Khorda Avesta: Afrinagans, Sirozas and Yashts"
+by = "James Darmesteter (tr.), SBE vol. 23; Afrinagans by L. H. Mills (tr.), SBE vol. 31; via avesta.org"
+year = "1883–1887"
+license = "Public domain"
+url = "https://www.avesta.org/ka/index.html"
+notes = "Only avesta.org's pages of the SBE translations. The Afrinagan Dahman is left out: SBE omits it, and the version on avesta.org is a later translation of unclear licence. avesta.org's 1995 edition notices and editor's notes are stripped."
+urls = [
+  "https://www.avesta.org/ka/a2sbe.htm",
+  "https://www.avesta.org/ka/a3sbe.htm", "https://www.avesta.org/ka/a4sbe.htm",
+  "https://www.avesta.org/ka/s1sbe.htm", "https://www.avesta.org/ka/s2sbe.htm",
+  "https://www.avesta.org/ka/yt5sbe.htm", "https://www.avesta.org/ka/yt6sbe.htm",
+  "https://www.avesta.org/ka/yt7sbe.htm", "https://www.avesta.org/ka/yt8sbe.htm",
+  "https://www.avesta.org/ka/yt9sbe.htm", "https://www.avesta.org/ka/yt10sbe.htm",
+  "https://www.avesta.org/ka/yt11sbe.htm", "https://www.avesta.org/ka/yt12sbe.htm",
+  "https://www.avesta.org/ka/yt13sbe.htm", "https://www.avesta.org/ka/yt14sbe.htm",
+  "https://www.avesta.org/ka/yt15sbe.htm", "https://www.avesta.org/ka/yt16sbe.htm",
+  "https://www.avesta.org/ka/yt17sbe.htm", "https://www.avesta.org/ka/yt18sbe.htm",
+  "https://www.avesta.org/ka/yt19sbe.htm", "https://www.avesta.org/ka/yt21sbe.htm",
+]
+
+skip_classes = ["NOTE"]
+drop = ['^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
+        '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$',
+        # avesta.org's 1995 edition notices, whole paragraphs
+        '^(?:.+\n)*.*(?:digital edition|Edited by Joseph|Spelling has been|English translation|Avestan text based).*(?:\n.+)*']
+# -------------------------------------------------------------------- Jainism
+
+[[source]]
+id = "kalpa-sutra-jacobi"
+tradition = "Jainism"
+branch = "Svetambara"
+title = "Kalpa Sutra"
+by = "Hermann Jacobi (tr.), SBE vol. 22"
+year = "1884"
+license = "Public domain"
+url = "https://archive.org/details/gainasutras01jacouoft"
+urls = ["https://archive.org/download/gainasutras01jacouoft/gainasutras01jacouoft_djvu.txt"]
+notes = "OCR text of the 1884 printing, cleaned; expect occasional OCR errors."
+drop = ['\s*\d*\s*\d+\s+KALPA\s+\S{3,6}\.', '\s*LIVES OF THE GINAS[,.]?\s*\d[\d ]*']
+replace = [['MAHAvIRA', 'MAHAVIRA'], ['Reliofious|ReHgious', 'Religious'], ['S\w{1,2}tra\b', 'Sutra'], ['\s+([;:!?,])', '\1'], ['\{[\w,]{1,5}\)\s?', ''], ['8zc\.', '&c.'], ['[{}|]', '']]
+
+filter = "ocr_sbe"
+start = '^THE KALPA SUTRA\n+(OF\n+)?BHADRABAHU'
+end = '^INDEX\.'
+# --------------------------------------------------------------------- Shinto
+
+[[source]]
+id = "norito-satow"
+tradition = "Shinto"
+branch = ""
+title = "Toshigoi no Matsuri norito (the Praying for Harvest), from Ancient Japanese Rituals, Part 1"
+by = "Ernest Satow (tr.)"
+year = "1879"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Transactions_of_the_Asiatic_Society_of_Japan/Series_1/Volume_7/Ancient_Japanese_Rituals,_Part_1"
+keep = [['^He says: “Hear all of you', '^(?!He says|“)\S']]
+notes = "The norito itself (the Toshigoi harvest prayer, from the Engishiki); Satow's long commentary is left out."
+[source.wikisource]
+pages = ["Transactions of the Asiatic Society of Japan/Series 1/Volume 7/Ancient Japanese Rituals, Part 1"]
+
+# -------------------------------------------------------------------- Taoism
+
+[[source]]
+id = "tao-te-ching-legge"
+tradition = "Taoism"
+branch = ""
+title = "The Tao Teh King"
+by = "James Legge (tr.)"
+year = "1891"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/216"
+gutenberg = 216
+
+# ------------------------------------------- Chinese state cult / Confucianism
+
+[[source]]
+id = "shijing-temple-odes-legge"
+tradition = "Confucianism"
+branch = "Zhou ritual"
+title = "The Shih King: Odes of the Temple and the Altar (sacrificial odes of Shang and Zhou, praise odes of Lu)"
+by = "James Legge (tr.), Sacred Books of the East vol. 3"
+year = "1879"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Sacred_Books_of_the_East/Volume_3/The_Shih/Odes_of_the_Temple_and_the_Altar"
+notes = "The temple liturgy only, without Legge's notes."
+[source.wikisource]
+prefix = "Sacred Books of the East/Volume 3/The Shih/Odes of the Temple and the Altar/"
+match = "/Ode \\d+$"
+skip_classes = ["wst-smaller-block", "wst-fqm"]
+
+# ------------------------------------------------------- Ancient Egyptian
+
+[[source]]
+id = "egyptian-book-of-the-dead"
+tradition = "Ancient Egyptian religion"
+branch = ""
+title = "The Book of the Dead (Papyrus of Ani), with hymns, dirges, the Litany of Ra and the Book of Respirations"
+by = "E. A. Wallis Budge and others (tr.), in Egyptian Literature, ed. Epiphanius Wilson"
+year = "1901"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/28282"
+gutenberg = 28282
+keep = [['^THE BOOK OF THE DEAD$', '^EGYPTIAN TALES$'],
+        ['^DIRGE OF MENEPHTAH$', '^THE EPIC OF PENTA-OUR$']]
+# Each later piece opens with a Title Case heading and the translator's
+# introduction; the text itself starts at the ALL-CAPS heading.
+cut = [['^(Hymns? To (The Nile|Amen|Pharaoh|Amen-Ra|Ra-Harmachis)|The (Solemn Festal Dirge Of The Egyptians|Song Of The Harper|Lamentations Of Isis And Nephthys|Litany Of Ra|Book Of Respirations))$',
+        '^[A-Z][A-Z -]{4,}(\(\d+\))?$']]   # heading may carry a note anchor
+drop = ['^Translated by .*$',
+        '^\[?(From |In the Turin|The previous hymns|This is not the language)[^\]]*\]\.?[ \t]*$',
+        '^(?:.+\n)*.*(?:Naville|Papyrus of Mes-em-neter).*(?:\n.+)*',   # Budge's notes on variants
+        '\(\d{1,4}\)', ' ?\(\?\)']
+replace = [['\[([^\]\n]{1,60})\]', '\1']]
+notes = "The translators' introductions, and the tales and diplomatic letters in the same volume, are left out."
+
+# ---------------------------------------------------------- Ancient Greek
+
+[[source]]
+id = "homeric-hymns"
+tradition = "Ancient Greek religion"
+branch = ""
+title = "The Homeric Hymns"
+by = "Hugh G. Evelyn-White (tr.)"
+year = "1914"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/348"
+gutenberg = 348
+
+start = '^THE HOMERIC HYMNS\n+I\. TO DIONYSUS \d+'
+end = '^HOMER’S EPIGRAMS'
+drop = ['\(ll\. [\d\-–, ]+\) ?', ' ?(?<=\D)2[5-6]\d\d\b', '^\*( +\*)+ *$']
+notes = "From the Loeb volume Hesiod, the Homeric Hymns and Homerica; the hymns only."
