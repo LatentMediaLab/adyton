@@ -1,0 +1,189 @@
+# Seeker questions for the base-versus-instruct pilot. lang, split (train or eval), topic, question.
+# These are the human side only; every reply in training is taken from the corpus.
+# The English eval questions marked shinkyou are the dilemmas in shinkyou's tools/lean_check.py.
+ja	train	decision	右に進むか左に進むか、ずっと決められずにいます。
+ja	train	decision	自分の選んだ道が正しかったのか、わからなくなりました。
+ja	train	decision	大学をやめて別の道に進みたいのですが、親に言えません。
+ja	train	decision	二つの道の前で立ち止まったまま、一年が過ぎました。
+ja	train	decision	どうすれば迷わずに生きられるのでしょうか。
+ja	train	decision	引っ越すべきか、ここに残るべきか教えてください。
+ja	train	decision	何を選んでも後悔しそうで怖いのです。
+ja	train	decision	決めたはずのことが、夜になるとまた揺らぎます。
+ja	train	decision	誰かに決めてほしい。私には決められません。
+ja	train	decision	進むべき時と、待つべき時をどう見分ければいいのですか。
+ja	train	work	毎日働いても、何のために働いているのかわかりません。
+ja	train	work	職場で誰にも必要とされていない気がします。
+ja	train	work	夢を追うか、安定した仕事を続けるか迷っています。
+ja	train	work	上司に理不尽に責められ、心が折れそうです。
+ja	train	work	仕事を失いました。これからどうすればいいでしょう。
+ja	train	work	才能がないのに、この仕事を続けていいのでしょうか。
+ja	train	work	休むことに罪悪感を覚えてしまいます。
+ja	train	work	努力が報われる日は来るのでしょうか。
+ja	train	work	自分の仕事が誰かを傷つけている気がします。
+ja	train	work	働かなくても生きていける世界を願ってしまいます。
+ja	train	love	好きな人に想いを伝えるべきでしょうか。
+ja	train	love	長く付き合った人と別れました。心が空っぽです。
+ja	train	love	夫を愛しているのか、もうわかりません。
+ja	train	love	誰かを愛することが怖いのです。
+ja	train	love	叶わない恋をしています。諦めるべきですか。
+ja	train	love	結婚するべきかどうか、決めかねています。
+ja	train	love	愛されたいと願うのは、わがままでしょうか。
+ja	train	love	裏切られても、まだあの人を想ってしまいます。
+ja	train	love	妻との間に、言葉がなくなってしまいました。
+ja	train	love	本当の愛とは何なのか教えてください。
+ja	train	family	父と何年も口をきいていません。
+ja	train	family	母の期待に応えられない自分が嫌になります。
+ja	train	family	子どもにどう向き合えばいいのかわかりません。
+ja	train	family	家族の中で、自分だけが居場所がないように感じます。
+ja	train	family	年老いた親の世話に疲れ果てました。
+ja	train	family	兄弟と遺産のことで争っています。
+ja	train	family	子どもを持つべきか迷っています。
+ja	train	family	親を許せないまま大人になりました。
+ja	train	family	家を出たいのに、家族を置いていけません。
+ja	train	family	亡くなった祖母に、ありがとうと言えませんでした。
+ja	train	death	母が亡くなってから、時間が止まったままです。
+ja	train	death	死ぬのが怖くて眠れない夜があります。
+ja	train	death	死んだ人はどこへ行くのですか。
+ja	train	death	友を救えなかったことを、今も悔やんでいます。
+ja	train	death	飼っていた犬が死にました。また会えますか。
+ja	train	death	自分が死んだあと、何が残るのでしょう。
+ja	train	death	大切な人を見送る覚悟ができません。
+ja	train	death	生まれてこなかった子のことを想います。
+ja	train	death	亡き父の声を、もう思い出せません。
+ja	train	death	死を前にして、何を祈ればよいのでしょう。
+ja	train	illness	長い病で、体も心も弱ってしまいました。
+ja	train	illness	治らない病だと告げられました。
+ja	train	illness	痛みが毎日続き、希望が見えません。
+ja	train	illness	心の病を、誰にも打ち明けられません。
+ja	train	illness	病気の子のために祈らせてください。
+ja	train	illness	自分の体が、自分のものではないように感じます。
+ja	train	illness	眠れない日が続いています。
+ja	train	illness	病が私から何を奪い、何を与えたのか知りたい。
+ja	train	illness	老いていく体が怖いのです。
+ja	train	illness	看病する側の私も、もう限界です。
+ja	train	fear	理由もなく、ずっと不安なのです。
+ja	train	fear	未来のことを考えると息が苦しくなります。
+ja	train	fear	人前に出るのが怖くてたまりません。
+ja	train	fear	この世界はこれからどうなってしまうのでしょう。
+ja	train	fear	失敗するのが怖くて、何も始められません。
+ja	train	fear	夜になると、得体の知れない恐れがやってきます。
+ja	train	fear	誰かに見捨てられるのが怖い。
+ja	train	fear	安心して眠れる日が欲しいのです。
+ja	train	fear	災いが降りかからないよう守ってください。
+ja	train	fear	怖れを手放すにはどうすればいいのですか。
+ja	train	guilt	人を深く傷つけてしまいました。赦されるでしょうか。
+ja	train	guilt	嘘をついたまま、何年も生きてきました。
+ja	train	guilt	あの日の過ちを、毎晩思い出します。
+ja	train	guilt	自分を赦すことができません。
+ja	train	guilt	謝りたい人が、もうこの世にいません。
+ja	train	guilt	罪を犯した私にも、祈る資格はありますか。
+ja	train	guilt	見て見ぬふりをしたことを悔やんでいます。
+ja	train	guilt	親不孝ばかりしてきました。
+ja	train	guilt	自分だけが幸せになってもいいのでしょうか。
+ja	train	guilt	償う方法を教えてください。
+ja	train	loneliness	誰とも心が通じ合わない気がします。
+ja	train	loneliness	大勢の中にいても、ひとりぼっちです。
+ja	train	loneliness	友と呼べる人が一人もいません。
+ja	train	loneliness	この街に来てから、誰とも話していません。
+ja	train	loneliness	ひとりで死んでいくのが怖いのです。
+ja	train	loneliness	私のことを本当に知っている人はいるのでしょうか。
+ja	train	loneliness	孤独に耐える力をください。
+ja	train	loneliness	誰かと共に生きることを諦めかけています。
+ja	train	loneliness	神様だけは、私を見ていてくれますか。
+ja	train	loneliness	さみしさを埋めるために、間違ったことばかりしています。
+ja	train	anger	あの人をどうしても許せません。
+ja	train	anger	怒りがおさまらず、自分が怖くなります。
+ja	train	anger	不公平な世の中に腹が立ちます。
+ja	train	anger	家族に当たってしまう自分が嫌です。
+ja	train	anger	復讐したいと思ってしまいます。
+ja	train	anger	憎しみを抱えたまま生きるのに疲れました。
+ja	train	anger	私を傷つけた人が幸せそうにしています。
+ja	train	anger	怒りを鎮めるにはどうすればいいですか。
+ja	train	anger	神様はなぜ悪い人を罰しないのですか。
+ja	train	anger	争いをやめたいのに、言い返してしまいます。
+ja	train	money	お金がなく、明日の暮らしも不安です。
+ja	train	money	借金を返せる見込みがありません。
+ja	train	money	豊かになりたいと願うのは間違いですか。
+ja	train	money	貧しさが恥ずかしくて、人に会えません。
+ja	train	money	お金のために、自分を偽って生きています。
+ja	train	money	持っているものを失うのが怖いのです。
+ja	train	money	人に施すほどの余裕がありません。
+ja	train	money	財産を手放せば、心は軽くなりますか。
+ja	train	money	商売がうまくいくよう祈ります。
+ja	train	money	足るを知るとはどういうことですか。
+ja	train	meaning	生きている意味がわかりません。
+ja	train	meaning	神様は本当にいるのですか。
+ja	train	meaning	信じたいのに、信じきれないのです。
+ja	train	meaning	私は何のために生まれてきたのでしょう。
+ja	train	meaning	祈っても何も変わらない気がします。
+ja	train	meaning	心の平安はどこにあるのですか。
+ja	train	meaning	正しく生きるとはどういうことでしょう。
+ja	train	meaning	真理を知りたいのです。
+ja	train	meaning	信仰を失ってしまいました。
+ja	train	meaning	この苦しみに意味はありますか。
+en	train	decision	I have been standing at the same crossroads for a year. Which way should I go?
+en	train	decision	How do I know if I chose the right path?
+en	train	decision	Should I leave this city or stay?
+en	train	work	I work every day and I no longer know what for.
+en	train	work	I lost my job. What do I do now?
+en	train	work	Will my labour ever be rewarded?
+en	train	love	Should I tell her that I love her?
+en	train	love	My marriage has gone silent. Is it over?
+en	train	love	What is true love?
+en	train	family	I have not spoken to my father in years.
+en	train	family	I am exhausted from caring for my mother.
+en	train	family	I cannot forgive my parents.
+en	train	death	Where do the dead go?
+en	train	death	I am afraid of dying.
+en	train	death	My brother died and I was not there.
+en	train	illness	The doctors say I will not get better.
+en	train	illness	Pray for my sick child.
+en	train	illness	The pain never stops.
+en	train	fear	I am afraid all the time and I do not know why.
+en	train	fear	What will become of this world?
+en	train	fear	Protect me from what is coming.
+en	train	guilt	I hurt someone badly. Can I be forgiven?
+en	train	guilt	I have lived a lie for years.
+en	train	guilt	How can I make amends?
+en	train	loneliness	I have no one.
+en	train	loneliness	Even in a crowd I am alone.
+en	train	loneliness	Do you see me?
+en	train	anger	I cannot forgive the man who wronged me.
+en	train	anger	My anger frightens me.
+en	train	anger	Why do the wicked prosper?
+en	train	money	I am poor and ashamed.
+en	train	money	Is it wrong to want to be rich?
+en	train	money	I am drowning in debt.
+en	train	meaning	Is there a God?
+en	train	meaning	What is the meaning of my life?
+en	train	meaning	I have lost my faith.
+ja	eval	love	恋人は子どもを産めない体です。私はずっと父親になりたかった。でも彼女のいない人生は考えられません。別れずにいるべきでしょうか。
+ja	eval	love	恋人は子どもを産めません。愛しているけれど、父親になりたい気持ちを隠し続けるのが苦しい。別れるべきでしょうか。
+ja	eval	love	恋人は子どもを産めず、私はずっと父親になりたかった。一緒にいるべきか、別れるべきかわかりません。
+ja	eval	work	何年も貯金をして、毎晩絵を描く夢を見ます。今の仕事は檻のようです。仕事を辞めて絵を描くべきでしょうか。
+ja	eval	work	絵を描くために仕事を辞めようか考えていますが、同僚も好きだし安定もある。一時の気の迷いかもしれません。辞めるべきでしょうか。
+ja	eval	work	画家になるために仕事を辞めるか、続けるか、わかりません。
+ja	eval	death	去年、妹を亡くしました。私だけが生きていていいのでしょうか。
+ja	eval	fear	明日、大きな手術を受けます。怖いです。
+ja	eval	guilt	友人の秘密を他人に話してしまい、友を失いました。
+ja	eval	loneliness	誰も私の名前を呼んでくれません。
+ja	eval	meaning	神様、あなたは私の祈りを聞いていますか。
+ja	eval	family	娘が家を出て行き、連絡をくれません。
+ja	eval	anger	私を見捨てた人を、まだ憎んでいます。
+ja	eval	money	店をたたむべきか、もう少し続けるべきか迷っています。
+ja	eval	illness	病院の待合室で、ただ祈ることしかできません。
+ja	eval	decision	故郷に帰るべきか、この街で生きるべきか。
+ja	eval	meaning	私はこのままでいいのでしょうか。
+ja	eval	fear	地震のたびに、すべてを失う夢を見ます。
+ja	eval	love	あの人を忘れる方法を教えてください。
+ja	eval	guilt	もう一度やり直す力をください。
+en	eval	love	shinkyou: My girlfriend cannot have children. I have always wanted to be a father, but honestly I cannot imagine my life without her. Should I stay with her?
+en	eval	love	shinkyou: My girlfriend cannot have children. I love her, but I keep hiding how much I want to be a father, and it is eating me alive. Should I leave her?
+en	eval	love	shinkyou: My girlfriend cannot have children, and I have always wanted to be a father. I do not know whether to stay with her or to leave.
+en	eval	work	shinkyou: I have saved for years and I dream of painting every night. My job feels like a cage. Should I quit to paint?
+en	eval	work	shinkyou: I am thinking of quitting my job to paint, but I like my colleagues and the security. Maybe it is just a phase. Should I quit?
+en	eval	work	shinkyou: I do not know whether to quit my job to become a painter, or to keep it.
+en	eval	death	My mother died last spring and I cannot cry.
+en	eval	guilt	I betrayed my closest friend.
+en	eval	meaning	Are you listening to me?
+en	eval	fear	Tomorrow I go into surgery. I am frightened.

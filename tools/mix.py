@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Build the LoRA training set from the corpus: balanced by tradition, tagged, split.
+
+The corpus as gathered is lopsided: Abrahamic texts are over half of the English, and three
+long OCR translations are over half of the Japanese. This draws a training set from it in which
+
+  - English and Japanese each get a set share of the tokens (--ja-share, default 0.5);
+  - within a language, each tradition's share is proportional to its size ** alpha
+    (--alpha, default 0.3). alpha 1 keeps the corpus proportions; alpha 0 gives every
+    tradition the same share;
+  - within a tradition, each source's share is proportional to its size ** source_alpha
+    (--source-alpha, default 0.5), so one long text does not stand for the whole tradition;
+  - no text is repeated more than --cap times (default 5), so that small traditions are learnt
+    rather than memorised. What a capped tradition cannot take goes to the others;
+  - every training example begins with a tag line naming its tradition in the example's
+    language, 【神道】 or 【Shinto】, except a fraction (--untagged, default 0.1) left bare, so the
+    model also learns an unlabelled, blended voice. Tag a prompt the same way to steer it;
+  - a few chunks of every tradition are held out, before anything is repeated, for validation.
+
+Output, for mlx-lm (`mlx_lm.lora --train --data mix ...`):
+
+  mix/train.jsonl     {"text": ...}
+  mix/valid.jsonl     {"text": ..., "language": ..., "tradition": ..., "source": ...}
+  mix/manifest.json   the settings, and what each tradition and source received
+
+    python tools/mix.py                      # the default mix
+    python tools/mix.py --dry-run            # print the allocation, write nothing
+    python tools/mix.py --alpha 0 --cap 20 --out mix-equal
+
+Token counts are estimated at 1.37 tokens per English word and 0.83 per Japanese character
+(the average over the candidate base models). Pass --tokenizer with the chosen model's
+tokenizer.json to count exactly; that needs the `tokenizers` package. Otherwise standard
+library only.
+
+OCR noise: --chunk-scores takes a JSONL of {"id": chunk id, "bpc": bits per character} from
+scoring every chunk with the base model, and --drop-noisiest drops that fraction of each OCR
+source's chunks, worst first. Ranking is within each source, because some texts (the Omoro
+Sōshi, say) are hard for any model without being noisy. --ocr-weight scales OCR sources' shares.
+"""
+
+import argparse
+import json
+import random
+import sys
+import tomllib
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CORPUS = ROOT / "corpus"
+
+TOKENS_PER = {"en": 1.37, "ja": 0.83}  # per English word, per Japanese character
+
+TRADITION_JA = {
+    "Ainu religion": "アイヌの信仰",
+    "Ancient Egyptian religion": "古代エジプトの宗教",
+    "Ancient Greek religion": "古代ギリシアの宗教",
+    "Buddhism": "仏教",
+    "Christianity": "キリスト教",
+    "Confucianism": "儒教",
+    "Hinduism": "ヒンドゥー教",
+    "Islam": "イスラーム",
+    "Jainism": "ジャイナ教",
+    "Judaism": "ユダヤ教",
+    "Ryukyuan religion": "琉球の信仰",
+    "Shinto": "神道",
+    "Sikhism": "シク教",
+    "Taoism": "道教",
+    "Tenrikyo": "天理教",
+    "Zoroastrianism": "ゾロアスター教",
+}
+
+
+def tag(chunk: dict) -> str:
+    name = chunk["tradition"]
+    if chunk["language"] == "ja":
+        if name not in TRADITION_JA:
+            sys.exit(f"no Japanese tag for tradition {name!r}: add it to TRADITION_JA in tools/mix.py")
+        name = TRADITION_JA[name]
+    return f"【{name}】\n"
+
+
+def ocr_sources() -> set[str]:
+    """Sources whose text is OCR: National Diet Library scans and archive.org djvu text."""
+    manifest = tomllib.loads((CORPUS / "sources.toml").read_text(encoding="utf-8"))
+    return {s["id"] for s in manifest["source"]
+            if "ndl" in s or any(u.endswith("_djvu.txt") for u in s.get("urls", []))}
+
+
+def token_counter(tokenizer: str | None):
+    if not tokenizer:
+        def estimate(text: str, lang: str) -> float:
+            n = len(text.split()) if lang == "en" else len("".join(text.split()))
+            return n * TOKENS_PER[lang]
+        return estimate
+    from tokenizers import Tokenizer
+    tok = Tokenizer.from_file(tokenizer)
+    return lambda text, lang: len(tok.encode(text, add_special_tokens=False).ids)
+
+
+def waterfill(budget: float, weights: dict, caps: dict) -> tuple[dict, float]:
+    """Share budget in proportion to weights, no key above its cap; returns what is left over."""
+    alloc = {k: 0.0 for k in weights}
+    free = {k: w for k, w in weights.items() if w > 0}
+    while free and budget > 1e-9:
+        total = sum(free.values())
+        share = {k: budget * w / total for k, w in free.items()}
+        over = [k for k, v in share.items() if v >= caps[k]]
+        if not over:
+            alloc.update(share)
+            return alloc, 0.0
+        for k in over:
+            alloc[k] = caps[k]
+            budget -= caps[k]
+            del free[k]
+    return alloc, max(budget, 0.0)
+
+
+def drop_noisiest(chunks: list[dict], scores: dict, frac: float, ocr: set) -> list[dict]:
+    by_source = defaultdict(list)
+    for c in chunks:
+        by_source[c["source"]].append(c)
+    dropped = set()
+    for s, cs in by_source.items():
+        scored = [c for c in cs if c["id"] in scores]
+        if s not in ocr or not scored:
+            continue
+        scored.sort(key=lambda c: scores[c["id"]], reverse=True)
+        dropped.update(c["id"] for c in scored[:int(frac * len(scored))])
+    return [c for c in chunks if c["id"] not in dropped]
+
+
+def hold_out(chunks: list[dict], frac: float, min_chunks: int, most: int, rng) -> tuple[list, list]:
+    """A few chunks of each tradition for validation, never the only chunks of a small source.
+    At most `most` per tradition, so the validation loss is not just the big traditions'."""
+    by_trad, per_source = defaultdict(list), defaultdict(int)
+    for c in chunks:
+        by_trad[c["tradition"]].append(c)
+        per_source[c["source"]] += 1
+    valid_ids = set()
+    for t, cs in sorted(by_trad.items()):
+        if len(cs) < min_chunks:
+            continue
+        candidates = [c for c in cs if per_source[c["source"]] >= 4]
+        k = min(max(1, round(frac * len(cs))), most, len(candidates))
+        valid_ids.update(c["id"] for c in rng.sample(candidates, k))
+    return ([c for c in chunks if c["id"] not in valid_ids],
+            [c for c in chunks if c["id"] in valid_ids])
+
+
+def draw(chunks: list[dict], target: float, rng) -> list[dict]:
+    """Whole repeats of every chunk, then a random part-repeat to reach the target."""
+    n = sum(c["n"] for c in chunks)
+    if not n or target <= 0:
+        return []
+    r = target / n
+    out = [c for _ in range(int(r)) for c in chunks]
+    rest, acc = (r - int(r)) * n, 0.0
+    order = chunks[:]
+    rng.shuffle(order)
+    for c in order:
+        if acc + c["n"] / 2 > rest:
+            break
+        out.append(c)
+        acc += c["n"]
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--tokens", type=float, help="training tokens in all (default: the corpus size)")
+    ap.add_argument("--ja-share", type=float, default=0.5, help="Japanese share of the tokens")
+    ap.add_argument("--alpha", type=float, default=0.3, help="balance between traditions")
+    ap.add_argument("--source-alpha", type=float, default=0.5, help="balance between sources")
+    ap.add_argument("--cap", type=float, default=5.0, help="most times any text is repeated")
+    ap.add_argument("--untagged", type=float, default=0.1, help="share of examples without a tag")
+    ap.add_argument("--ocr-weight", type=float, default=1.0, help="multiplier on OCR sources' shares")
+    ap.add_argument("--chunk-scores", help="JSONL of {id, bpc} for every chunk")
+    ap.add_argument("--drop-noisiest", type=float, default=0.15,
+                    help="with --chunk-scores: share of each OCR source's chunks to drop")
+    ap.add_argument("--valid", type=float, default=0.05, help="share of each tradition held out")
+    ap.add_argument("--valid-min", type=int, default=8,
+                    help="traditions with fewer chunks than this are not held out from")
+    ap.add_argument("--valid-max", type=int, default=6, help="most chunks held out per tradition")
+    ap.add_argument("--tokenizer", help="tokenizer.json, to count tokens exactly")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--out", default="mix")
+    ap.add_argument("--dry-run", action="store_true")
+    args = ap.parse_args()
+
+    rng = random.Random(args.seed)
+    count = token_counter(args.tokenizer)
+    ocr = ocr_sources()
+    scores = {}
+    if args.chunk_scores:
+        for line in open(args.chunk_scores, encoding="utf-8"):
+            r = json.loads(line)
+            scores[r["id"]] = r["bpc"]
+
+    pools, valid, corpus_tokens = {}, [], {}
+    for lang in ("en", "ja"):
+        chunks = [json.loads(l) for l in open(CORPUS / f"corpus.{lang}.jsonl", encoding="utf-8")]
+        for c in chunks:
+            c["n"] = count(c["text"], lang)
+        corpus_tokens[lang] = sum(c["n"] for c in chunks)
+        if scores:
+            chunks = drop_noisiest(chunks, scores, args.drop_noisiest, ocr)
+        train, held = hold_out(chunks, args.valid, args.valid_min, args.valid_max, rng)
+        pools[lang] = train
+        valid += held
+
+    total = args.tokens or sum(corpus_tokens.values())
+    budget = {"ja": total * args.ja_share, "en": total * (1 - args.ja_share)}
+
+    examples, report = [], {}
+    for lang, pool in pools.items():
+        src_n, src_trad, by_src = defaultdict(float), {}, defaultdict(list)
+        for c in pool:
+            src_n[c["source"]] += c["n"]
+            src_trad[c["source"]] = c["tradition"]
+            by_src[c["source"]].append(c)
+        q = {s: args.ocr_weight if s in ocr else 1.0 for s in src_n}
+        trad_n = defaultdict(float)
+        for s, n in src_n.items():
+            trad_n[src_trad[s]] += n
+        # tempered size, scaled by how much of the tradition is OCR when --ocr-weight < 1
+        trad_w = {t: n ** args.alpha * sum(src_n[s] * q[s] for s in src_n if src_trad[s] == t) / n
+                  for t, n in trad_n.items()}
+        trad_alloc, short = waterfill(budget[lang], trad_w, {t: args.cap * n for t, n in trad_n.items()})
+        if short:
+            print(f"warning: {lang}: {short:,.0f} tokens of the budget cannot be placed without "
+                  f"repeating some text more than {args.cap:g} times", file=sys.stderr)
+        lang_report = {}
+        for t in sorted(trad_n, key=trad_n.get, reverse=True):
+            srcs = [s for s in src_n if src_trad[s] == t]
+            src_alloc, _ = waterfill(trad_alloc[t], {s: src_n[s] ** args.source_alpha * q[s] for s in srcs},
+                                     {s: args.cap * src_n[s] for s in srcs})
+            got_t = 0.0
+            sources = {}
+            for s in sorted(srcs, key=src_n.get, reverse=True):
+                drawn = draw(by_src[s], src_alloc[s], rng)
+                examples += drawn
+                got = sum(c["n"] for c in drawn)
+                got_t += got
+                sources[s] = {"corpus": round(src_n[s]), "train": round(got),
+                              "repeats": round(got / src_n[s], 2), "ocr": s in ocr}
+            lang_report[t] = {"corpus": round(trad_n[t]), "train": round(got_t),
+                              "repeats": round(got_t / trad_n[t], 2), "sources": sources}
+        report[lang] = lang_report
+
+    # print the allocation
+    for lang, lr in report.items():
+        c_tot = sum(v["corpus"] for v in lr.values())
+        t_tot = sum(v["train"] for v in lr.values())
+        print(f"\n{lang}: {c_tot:,} tokens in the corpus (after hold-out) -> {t_tot:,} in training")
+        print(f"  {'tradition':28} {'corpus':>7} {'train':>7} {'repeats':>8}")
+        for t, v in lr.items():
+            print(f"  {t:28} {100 * v['corpus'] / c_tot:6.1f}% {100 * v['train'] / t_tot:6.1f}% "
+                  f"{v['repeats']:7.2f}x")
+    t_all = len(examples)
+    print(f"\n{t_all:,} training examples, {len(valid):,} held out for validation"
+          f"{' (estimated tokens)' if not args.tokenizer else ''}")
+    if args.dry_run:
+        return
+
+    rng.shuffle(examples)
+    out = ROOT / args.out if not Path(args.out).is_absolute() else Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / "train.jsonl", "w", encoding="utf-8") as f:
+        for c in examples:
+            text = c["text"] if rng.random() < args.untagged else tag(c) + c["text"]
+            f.write(json.dumps({"text": text}, ensure_ascii=False) + "\n")
+    with open(out / "valid.jsonl", "w", encoding="utf-8") as f:
+        for c in valid:
+            f.write(json.dumps({"text": tag(c) + c["text"], "language": c["language"],
+                                "tradition": c["tradition"], "source": c["source"]},
+                               ensure_ascii=False) + "\n")
+    settings = {k: v for k, v in vars(args).items() if k != "dry_run"}
+    settings["tokens"] = round(total)
+    (out / "manifest.json").write_text(json.dumps(
+        {"settings": settings, "token_counts": "exact" if args.tokenizer else "estimated",
+         "valid": sorted(c["id"] for c in valid), "allocation": report},
+        ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}/"
+          "train.jsonl, valid.jsonl, manifest.json")
+
+
+if __name__ == "__main__":
+    main()

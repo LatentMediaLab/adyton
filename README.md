@@ -73,7 +73,21 @@ llm-jp-4 comes in two checkpoints. The base checkpoint is only trained to contin
 
 One LoRA is trained on the base model, with each exchange written as a plain script (`参拝者：…` / `神：…`). The other is trained on the instruct model, with each exchange in its own chat format. Both then answer 30 questions they were not trained on. Their replies are shuffled and rated blind, for how much they sound like a god and how much they answer the question. They are also counted for typical assistant phrases.
 
-Results: pending.
+Each LoRA trained for one pass over the data (774 examples, about 30 minutes on the M2 Max). The untrained instruct model was given the same questions for reference, with a system prompt telling it that it is a god. Measured results, December 2026:
+
+| | Base + LoRA | Instruct + LoRA | Instruct, no LoRA |
+|---|---:|---:|---:|
+| Replies with assistant phrases, Japanese / English | 0% / 0% | 0% / 0% | 32% / 47% |
+| Replies with markdown formatting | 0 of 90 | 0 of 90 | 83 of 90 |
+| Mean reply length, Japanese characters / English words | 53 / 25 | 51 / 28 | 363 / 124 |
+| Loss on held-out liturgy, before → after | 2.954 → 2.894 | 3.054 → 2.869 | – |
+| Short instructions followed correctly, of 5 | – | 1 | 5 |
+
+- **Both LoRAs dropped the assistant's manner completely.** Neither used a single assistant phrase. Both answer in a few lines of scripture-like speech, often new text rather than a copied passage. Without the LoRA, the instruct model writes long, structured counselling, even when it is told it is a god (`### 2. 安全網を整えるべし`).
+- **Neither yet answers the question directly.** Most replies are oblique. The pilot's training replies were chosen by topic keyword, not written for the question, so both LoRAs learned that obliqueness.
+- **The voice adapter breaks instruction-following.** With the LoRA loaded, the instruct model answered a yes/no question with a verse, and a request for a 1–5 rating with a line from the Gita (`tools/pilot.py checks`). So the adapter must be switched off for steering calls. On the instruct model, that means one model in memory with the adapter switched on or off for each call. The base route needs the instruct model loaded as well.
+
+The blind ratings are pending.
 
 ## The corpus
 

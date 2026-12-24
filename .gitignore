@@ -46,3 +46,9 @@ button.fifo
 
 # Corpus downloads (rebuilt by tools/fetch.py)
 corpus/raw/
+
+# Training set (rebuilt by tools/mix.py)
+mix/
+
+# Pilot outputs (rebuilt by tools/pilot.py)
+pilot/out/
