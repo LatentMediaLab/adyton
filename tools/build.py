@@ -564,10 +564,56 @@ def f_verse_then_commentary(t: str) -> str:
     return "\n\n".join(out)
 
 
+TRANSLATION_MARK = re.compile(r"^\W{0,3}t\w{2,4}slation\W{0,3}$", re.I | re.M)  # OCR: [teanslation.]
+NOTES_MARK = re.compile(r"^\W{0,6}NOTES\.?\W{0,3}$", re.M)   # OCR: ", • NOTES."
+RITUALS_HEAD = re.compile(r"ANCIENT|JA\w*ESE|[RE]I\W?T\w*ALS?|S\w?AT\w?W", re.I)
+
+
+def f_ocr_norito(t: str) -> str:
+    """Satow's and Florenz's Ancient Japanese Rituals as OCR text: keep each ritual's
+    translation, which runs from its [TRANSLATION.] mark to the NOTES after it, and drop
+    running heads, page numbers, page references to the original and note markers."""
+    vocab = set(re.findall(r"[a-z]+", t.lower()))
+    out = []
+    for m in TRANSLATION_MARK.finditer(t):
+        n = NOTES_MARK.search(t, m.end())
+        if not n:
+            continue
+        lines = []
+        for l in t[m.end():n.start()].split("\n"):
+            l = l.strip()
+            if not l or len(l) <= 6 and not re.search(r"[a-z]{3}", l):  # page numbers, specks
+                continue
+            if len(l) < 80 and len(RITUALS_HEAD.findall(l)) >= 2:       # running head
+                continue
+            lines.append(l)
+        s = "\n".join(lines)
+        # a word broken at a line end: rejoin it, keeping the hyphen of a real compound
+        s = re.sub(r"(\w+)-\n(\w+)", lambda w: w[1] + ("" if (w[1] + w[2]).lower() in vocab
+                                                         else "-") + w[2], s)
+        s = s.replace("\n", " ")
+        s = re.sub(r"\[Note\b[^\]]*\]", "", s)                    # [Note. — ... similar to this.]
+        s = re.sub(r"\[\s*[IVXHLl1]{1,5}\s*\.?\s*\]", "", s)      # Florenz's section numbers
+        s = re.sub(r"\(\s*\d{3}\s*\)", "", s)                     # (408): page of the original
+        s = re.sub(r"(?<!\()\b\d{1,2}\s?°?\s?\)", "", s)          # Florenz's note numbers: 3 )
+        s = re.sub(r"[\^®©°*†‡§¶]+", "", s)                       # Satow's note marks
+        s = re.sub(r"(?<=[A-Za-z,;:.’”])\s?\d{1,2}(?=[\s,;:.)])", "", s)  # stray note numbers
+        s = re.sub(r"\b[A-Za-z]*[A-Z][A-Za-z]*[A-Z][A-Za-z]*\b",  # small capitals: OFFERINGS
+                   lambda w: w[0] if re.fullmatch(r"[IVXL]+", w[0]) else w[0].lower(), s)
+        s = re.sub(r"\s+([,;:.!?])", r"\1", s)
+        s = re.sub(r"([“‘(\[])\s+", r"\1", s)
+        s = re.sub(r"\s+([”)\]])", r"\1", s)
+        s = re.sub(r" {2,}", " ", s).strip()
+        s = re.sub(r"\s+(?=He (?:says|declares)\b)", "\n\n", s)  # each 'He says' opens a paragraph
+        out.append(s)
+    return "\n\n".join(out)
+
+
 FILTERS = {
     "quran_pickthall": f_quran_pickthall,
     "ocr_sbe": f_ocr_sbe,
     "verse_then_commentary": f_verse_then_commentary,
+    "ocr_norito": f_ocr_norito,
 }
 
 

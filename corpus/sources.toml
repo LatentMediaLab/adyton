@@ -452,6 +452,41 @@ notes = "The norito itself (the Toshigoi harvest prayer, from the Engishiki); Sa
 [source.wikisource]
 pages = ["Transactions of the Asiatic Society of Japan/Series 1/Volume 7/Ancient Japanese Rituals, Part 1"]
 
+[[source]]
+id = "norito-satow-2-3"
+tradition = "Shinto"
+branch = ""
+title = "Norito of the Kasuga, Hirose, Tatsuta, Hirano, Ōtono-hogai and Mikado services, from Ancient Japanese Rituals, Parts 2 and 3"
+by = "Ernest Satow (tr.)"
+year = "1879–1881"
+license = "Public domain"
+url = "https://archive.org/details/in.ernet.dli.2015.70893"
+urls = [
+    "https://archive.org/download/in.ernet.dli.2015.70893/2015.70893.Transactions-The-Asiatic-Society-Of-Japan-Vol7-1878-79_djvu.txt",
+    "https://archive.org/download/in.ernet.dli.2015.70895/2015.70895.Transactions-The-Asiatic-Society-Of-Japan-Vol9-1880-81_djvu.txt",
+]
+filter = "ocr_norito"
+start = '^The sovran who is called According to his great word says in the great presence of the four pillars'   # Kasuga: after Part 1's Toshigoi
+notes = "OCR of the Transactions of the Asiatic Society of Japan, vol. 7 (https://archive.org/details/in.ernet.dli.2015.70893) and vol. 9 (https://archive.org/details/in.ernet.dli.2015.70895). Only Satow's translations are kept; his introductions and notes are left out, as is the Toshigoi norito of Part 1 (see norito-satow). He gave no full translation of norito 6 and 7, which repeat earlier ones. Expect occasional OCR errors."
+
+[[source]]
+id = "norito-florenz-4"
+tradition = "Shinto"
+branch = ""
+title = "Minadzuki Tsugomori no Oho-harahe (the Great Purification of the last day of the sixth month), from Ancient Japanese Rituals, Part 4"
+by = "Karl Florenz (tr.)"
+year = "1899"
+license = "Public domain"
+url = "https://archive.org/details/in.ernet.dli.2015.70915"
+urls = ["https://archive.org/download/in.ernet.dli.2015.70915/2015.70915.Transactions-The-Asiatic-Society-Of-Japan-Vol27-1899-1900_djvu.txt"]
+filter = "ocr_norito"
+notes = "OCR of the Transactions of the Asiatic Society of Japan, vol. 27. Only the translation is kept; Florenz's introduction and notes are left out. Expect occasional OCR errors."
+replace = [
+  ['\bf present\]', '[present]'], ['\[formerly!', '[formerly]'], ["places'!\\.", 'places].'],
+  ['(?<=\s)[0-9A-Za-z]{1,2}\) ?(?=[\s,.;:A-Z])', ''],   # note numbers
+  ['(\w)- (way|words)\b', '\1-\2'], [' +(?=[,;:])', ''],
+]
+
 # -------------------------------------------------------------------- Taoism
 
 [[source]]
@@ -557,6 +592,70 @@ drop = ['^(ひらがな・新漢字版|仮名混じり文)$']
 pages = ["六月晦大祓祝詞", "大祓詞 (内務省訓令中)", "祓詞", "天津祝詞"]
 batch_pages = 10
 drop_sections = '^(原文|原文（宣命書き）|読み|平仮名文)$'
+
+[[source]]
+id = "ja-engishiki-norito"
+language = "ja"
+tradition = "Shinto"
+branch = ""
+title = "延喜式 巻八 祝詞 (the norito of the Engishiki, book 8)"
+by = "延喜式 Engishiki; 皇典講究所・全国神職会 (eds.), 校訂延喜式"
+year = "927; ed. 1929"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/1442211"
+notes = "Every norito of book 8 except the 六月晦大祓, which ja-norito has in a cleaner transcription. OCR from the National Diet Library of the 1929 critical edition, in its kanji text with the small kana of 宣命書き run in; expect misread kanji. The editors' notes on manuscript variants are removed where they could be recognised; some remain."
+start = '^祈年'
+end = '^延喜式卷八'
+cut = [['六月晦大祓', '東文忌寸部']]
+drop = [
+  '^(?:延喜式)?卷八(?:神祇八)?(?:祝[詞祠]式)?(?:二七|二九九)?',   # running heads
+  '^神祇八(?:祝詞式)?$|^祝詞式',
+  '^(?=(?:[^\n]*?[ァ-ヶ]){8})[^\n]{0,30}$',                       # katakana reading lines
+  '、?據?(?:(?:[原九閣塙近志條關藤諸前開]{1,2}本等?){1,4}(?:作[^\s。、]{0,2}|無[^\s。、]?|改|補|削|藤?進)?|本等?(?:改|補|削))、?(?:下同、?)?',  # variant notes
+  '^株式会社.*$|下記事件、安全本等',                                # OCR hallucinations
+  '[ぁ-ゖ]+',                                                     # the kanbun text has no hiragana
+]
+replace = [['^祈年祈年祭', '祈年祭'], ['^御門御門祭', '御門祭']]
+[[source.ndl]]
+pid = "1442211"
+frames = [143, 159]
+
+[[source]]
+id = "ja-hirata-maicho-shinpai"
+language = "ja"
+tradition = "Shinto"
+branch = ""
+title = "毎朝神拝詞記 (words for worshipping the gods each morning)"
+by = "平田篤胤 Hirata Atsutane (comp.); 平田鉄胤 Hirata Kanetane (rev.)"
+year = "early 19th c.; ed. 1881"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/816083"
+notes = "Hirata's prayers for household worship each morning, facing in turn the imperial palace, Ise, the great shrines, the gods of the house and the ancestors, with the directions for each. OCR from the National Diet Library of the 1881 edition, in man'yōgana-style kanji with kana directions; expect misread characters and stray reading glosses. The prefaces and afterword are left out, and two pages scanned twice are read once."
+drop = [
+  '^[ァ-ヶー・]{3,}(?:[一二三四五六七八九十][ァ-ヶー・]+)*[一二三四五六七八九十]{0,3}',  # katakana reading glosses
+  '^[^\n○。]{1,2}$',                                                             # stray gloss fragments
+]
+[[source.ndl]]
+pid = "816083"
+frames = [6, 19]
+skip = [16, 17]
+
+[[source]]
+id = "ja-nenchu-haijiryaku"
+language = "ja"
+tradition = "Shinto"
+branch = "大社教 Izumo Taishakyō"
+title = "年中拝辞略 (prayers for the festivals of the year)"
+by = "金子有卿"
+year = "1885"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/815935"
+notes = "The norito for the state festivals of the year and for the festivals of the Izumo Taisha sect, most with a line on what the festival celebrates. OCR from the National Diet Library; expect misread kanji in the man'yōgana-style text."
+end = '明治十八年'
+drop = ['^明治十九年.*贈付$']
+[[source.ndl]]
+pid = "815935"
+frames = [4, 14]
 
 # ----------------------------------------------------------------- Buddhism
 
@@ -818,6 +917,28 @@ license = "Public domain"
 url = "https://ja.wikisource.org/wiki/みかぐらうた"
 [source.wikisource]
 pages = ["みかぐらうた"]
+
+[[source]]
+id = "ja-tenrikyo-norito"
+language = "ja"
+tradition = "Tenrikyo"
+branch = ""
+title = "教職必携 天理教祝詞文集 (Tenrikyo norito for officiants)"
+by = "交盛館編輯部 (ed.)"
+year = "1901"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/815878"
+notes = "Both volumes of prayers: festival, ground-breaking, funeral and memorial norito in the Shinto form Tenrikyo used while it was a recognised Shinto sect, among them a memorial prayer for the dead of the First Sino-Japanese War. The appendix on conducting the rites is left out. OCR from the National Diet Library; expect misread kanji."
+start = '○正月元日祭詞'
+drop = [
+  '^天理[教數况]?祝?[詞司諸同况]{0,2}[文讓]?(?:集(?:下卷)?|下卷)',   # running heads
+  '\([一二三四五六七八九十〇]{2,4}\)',                              # page numbers
+  'ユニット',                                                       # OCR hallucination
+]
+[[source.ndl]]
+pid = "815878"
+frames = [5, 36]
+end = '天理.?祝詞文集下卷終'
 
 # ------------------------------------------------------------------- Taoism
 
