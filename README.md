@@ -1,8 +1,51 @@
-# Adyton: a liturgical corpus
+# Adyton
 
-Training data for a LoRA that speaks in the voice of the world's liturgies. The corpus holds the words said, sung or chanted in worship, in English and in Japanese: prayers, hymns, litanies, rites, blessings, and the scripture each tradition recites aloud.
+Adyton is a LoRA: a small set of trained weights that adapts an open language model to write in the voice of the world's liturgies. It writes prayers, hymns, litanies, rites and blessings, in English and in Japanese.
 
-The two languages are kept apart, in separate files, so they can be weighted or used on their own. The Japanese layer is there because the model is meant for a Japanese audience. It holds the texts Japanese worshippers actually say (norito, the sutras as chanted in kanbun, the Japanese Orthodox, Catholic and Anglican service books, Tenrikyo's Mikagura-uta), the sacred songs of the Ainu and of the Ryukyu Kingdom, and, for traditions with no Japanese liturgy of their own, the early-20th-century Japanese translations of their scriptures.
+It is the shared model behind the speculative religion works in the series *信じるための機械 〜AI時代における演算型信仰〜：宗教実践の歴史に基づくスペキュラティヴ・デザインの連作* (*Machines for Believing: Computational Faith in the Age of AI*, a series of speculative designs based on the history of religious practice). Every work in the series draws on the same model, so they all speak with one liturgical voice.
+
+This repository holds what the model is made from and how it is made: the training corpus, the tools that build it, and the tests used to choose a base model. The trained weights are not here yet.
+
+## Status
+
+- **Corpus:** done. 1,386,893 English words from 32 sources, and 1,373,519 Japanese characters from 25 sources.
+- **Base model:** being chosen, December 2026. See [Choosing the base model](#choosing-the-base-model).
+- **Training:** not started. The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on an Apple M2 Max with 32 GB of memory.
+
+## Choosing the base model
+
+A LoRA is trained on top of one base model and only works with that model, so this choice decides what Adyton can do and what it runs on. The base model must:
+
+- **Be a pretrained base checkpoint, not a chat model.** The adapter should learn the liturgies' voice, not fight an assistant's habits.
+- **Write Japanese well,** because the works are made for a Japanese audience.
+- **Have a licence that allows the trained weights to be shared.** All three candidates are Apache 2.0.
+- **Be small enough to train on a 32 GB Apple-silicon Mac.**
+
+The candidates are llm-jp-4-8b-base (LLM-jp, National Institute of Informatics), Qwen3.5-9B-Base (Alibaba's Qwen team) and Gemma 4 12B (Google). [`tools/compare_bases.py`](tools/compare_bases.py) compares them on this corpus in two ways:
+
+- **Tokens:** how many tokens each tokenizer needs for the text. Fewer tokens mean faster training and more text in each training window.
+- **Bits per character:** how well each base model already predicts passages from the corpus. Lower is better.
+
+Tokens needed for the whole corpus:
+
+| Tokenizer | Vocabulary | Japanese: tokens per character | English: tokens per word |
+|---|---:|---:|---:|
+| Qwen3 (for reference) | 151,665 | 0.896 | 1.374 |
+| Qwen3.5 | 248,066 | 0.829 | 1.396 |
+| Gemma 4 | 262,144 | 0.837 | 1.361 |
+| llm-jp-4 | 196,608 | 0.759 | 1.345 |
+
+llm-jp-4 needs about 15% fewer tokens than Qwen3 for the Japanese text. In English, the four are within 4% of each other. The bits-per-character scores are still being run and will be added here.
+
+## The corpus
+
+The corpus holds the words said, sung or chanted in worship, in English and in Japanese: prayers, hymns, litanies, rites, blessings, and the scripture each tradition recites aloud.
+
+The two languages are kept apart, in separate files, so they can be weighted or used on their own. The Japanese layer is there because the model is meant for a Japanese audience. It holds:
+
+- the texts Japanese worshippers actually say: norito, the sutras as chanted in kanbun, the Japanese Orthodox, Catholic and Anglican service books, and Tenrikyo's Mikagura-uta;
+- the sacred songs of the Ainu and of the Ryukyu Kingdom;
+- for traditions with no Japanese liturgy of their own, the early-20th-century Japanese translations of their scriptures.
 
 ## What counts as liturgical here
 
@@ -51,13 +94,14 @@ corpus/corpus.en.jsonl  the English text in ~1,500-token chunks (6,000 character
 corpus/corpus.ja.jsonl  the Japanese text in 2,000-character chunks, with metadata
 tools/fetch.py          downloads the sources
 tools/build.py          cleans them, writes the JSONL, and rewrites the table below
+tools/compare_bases.py  compares candidate base models on the corpus (see Choosing the base model)
 ```
 
 Each line of the JSONL files has the fields `id`, `source`, `language`, `tradition`, `branch`, `title`, `license` and `text`. In English, prose that was hard-wrapped in the source is rejoined into one line per paragraph, and verse keeps its lines. Japanese text keeps all its line breaks.
 
 ## Rebuilding
 
-Only the Python 3.11+ standard library is needed.
+The corpus tools need only the Python 3.11+ standard library. `tools/compare_bases.py` also needs `tokenizers` for the token count and `mlx-lm` for the scores.
 
 ```
 python3 -I tools/fetch.py     # downloads anything missing, politely (pauses between requests)
