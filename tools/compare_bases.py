@@ -105,7 +105,7 @@ def cmd_tokens(args):
 
 def cmd_score(args):
     import mlx.core as mx
-    from mlx_lm.utils import load_model, quantize_model
+    from mlx_lm.utils import dequantize_model, load_model, quantize_model
     from tokenizers import Tokenizer
 
     model_dir = Path(args.model_dir)
@@ -115,8 +115,18 @@ def cmd_score(args):
         sys.exit("no start-of-document token found")
 
     model, config = load_model(model_dir, lazy=True)
-    if args.bits:
-        model, config = quantize_model(model, config, group_size=64, bits=args.bits)
+    # A checkpoint may already be quantized (e.g. an 8-bit MLX conversion). Use it as is
+    # at its own width; for another width, dequantize and quantize again.
+    native = (config.get("quantization") or {}).get("bits") or 16
+    bits = args.bits or native
+    if bits != native:
+        if native != 16:
+            model = dequantize_model(model)
+            config = {k: v for k, v in config.items()
+                      if k not in ("quantization", "quantization_config")}
+        model, config = quantize_model(model, config, group_size=64, bits=bits)
+    for layer in model.layers:  # one layer at a time keeps peak memory down
+        mx.eval(layer.parameters())
     mx.eval(model.parameters())
     model.eval()
 
@@ -131,14 +141,14 @@ def cmd_score(args):
                 logits = model(x[:, :-1]).astype(mx.float32)
                 lp = logits - mx.logsumexp(logits, axis=-1, keepdims=True)
                 tok_lp = mx.take_along_axis(lp, x[:, 1:, None], axis=-1)[0, -len(g):, 0]
-                bits = float(-tok_lp.sum()) / math.log(2)
                 n_scored += len(c) + len(g) + 1
                 out.write(json.dumps({
-                    "model": args.name, "bits_q": args.bits or 16, "lang": lang, "id": p["id"],
-                    "ocr": p["ocr"], "chars": len(p["tgt"]), "tokens": len(g), "bits": bits,
+                    "model": args.name, "bits_q": bits, "from_bits": native, "lang": lang,
+                    "id": p["id"], "ocr": p["ocr"], "chars": len(p["tgt"]), "tokens": len(g),
+                    "bits": float(-tok_lp.sum()) / math.log(2),
                 }, ensure_ascii=False) + "\n")
     dt = time.time() - t0
-    print(f"{args.name} ({args.bits or 16}-bit): {n_scored:,} tokens in {dt:.0f}s "
+    print(f"{args.name} ({bits}-bit, from {native}-bit): {n_scored:,} tokens in {dt:.0f}s "
           f"({n_scored / dt:.0f} tok/s), peak memory {peak() / 2**30:.1f} GB", flush=True)
 
 
@@ -151,8 +161,11 @@ def cmd_summary(args):
         "  ja, OCR": lambda r: r["lang"] == "ja" and r["ocr"],
     }
     models = sorted({(r["model"], r["bits_q"]) for r in rows})
+    src = {(r["model"], r["bits_q"]): r.get("from_bits", 16) for r in rows}
+    label = {k: f"{k[0]}@{k[1]}" + (f"(from {src[k]})" if src[k] not in (16, k[1]) else "")
+             for k in models}
     print("bits per character (lower is better)")
-    print(f"{'':20}" + "".join(f"{m}@{b}".rjust(26) for m, b in models))
+    print(f"{'':20}" + "".join(label[k].rjust(26) for k in models))
     for g, f in groups.items():
         cells = []
         for m, b in models:
@@ -166,10 +179,12 @@ def cmd_summary(args):
                 if r["model"] == m and r["bits_q"] == b:
                     a = per[r["id"]].setdefault(f"{m}@{b}", [0.0, 0])
                     a[0] += r["bits"]; a[1] += r["chars"]
+        print()
+        print(f"{'':28}" + "".join(label[k].rjust(26) for k in models))
         for sid in sorted(per):
+            cells = [per[sid].get(f"{m}@{b}") for m, b in models]
             print(f"{sid[:28]:28}" + "".join(
-                f"{per[sid][f'{m}@{b}'][0] / per[sid][f'{m}@{b}'][1]:.3f}".rjust(18)
-                for m, b in models if f"{m}@{b}" in per[sid]))
+                (f"{a[0] / a[1]:.3f}" if a else "-").rjust(26) for a in cells))
 
 
 def main():
