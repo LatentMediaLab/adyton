@@ -1,6 +1,8 @@
 # Adyton: a liturgical corpus
 
-Training data for a LoRA that speaks in the voice of the world's liturgies. The corpus holds the words said, sung or chanted in worship, in English: prayers, hymns, litanies, rites, blessings, and the scripture each tradition recites aloud.
+Training data for a LoRA that speaks in the voice of the world's liturgies. The corpus holds the words said, sung or chanted in worship, in English and in Japanese: prayers, hymns, litanies, rites, blessings, and the scripture each tradition recites aloud.
+
+The two languages are kept apart, in separate files, so they can be weighted or used on their own. The Japanese layer is there because the model is meant for a Japanese audience. It holds the texts Japanese worshippers actually say (norito, the sutras as chanted in kanbun, the Japanese Orthodox, Catholic and Anglican service books, Tenrikyo's Mikagura-uta), the sacred songs of the Ainu and of the Ryukyu Kingdom, and, for traditions with no Japanese liturgy of their own, the early-20th-century Japanese translations of their scriptures.
 
 ## What counts as liturgical here
 
@@ -11,7 +13,9 @@ Training data for a LoRA that speaks in the voice of the world's liturgies. The 
 
 Every text is public domain, CC0 or CC-BY, so the corpus and any weights trained on it can be shared.
 
-- **Public domain:** all were published before 1931, so they are public domain in the US. Most of the translators died long enough ago that the texts are out of copyright under life+70 rules too. I have not checked every death date, so check local law before you redistribute outside the US.
+- **Public domain (English):** all were published before 1931, so they are public domain in the US. Most of the translators died long enough ago that the texts are out of copyright under life+70 rules too. I have not checked every death date, so check local law before you redistribute outside the US.
+- **Public domain (Japanese):** every Japanese text is public domain in both Japan and the US. Either it was published before 1931, or its Japanese copyright had already ended by 1 January 1996: the author died in 1945 or earlier, or it is a corporate work published in 1945 or earlier, such as a church's service book. That date matters because the US restored copyright in 1996 to Japanese works still protected in Japan then, so a 1935 Catholic prayer book only counts as free if its Japanese term had run out by that day. The National Diet Library marks every scan used here as public domain (PDM).
+- **Not used: Wikisource contributors' own work.** Japanese Wikisource pages often add readings (読み), kundoku (訓読), modern translations (現代語訳) or newer hymnal versions beside the old text. Those additions are either contributors' own writing under CC BY-SA or still in copyright, so the build drops those sections and keeps only the original.
 - **CC0:** the SuttaCentral and Sefaria community translations.
 - **CC-BY:** the Metsudah Siddur translation on Sefaria. If you redistribute the corpus or the model, credit it: *"Siddur Ashkenaz, translation based on the Metsudah linear siddur by Avrohom Davis (1981), via Sefaria, CC-BY."*
 
@@ -20,28 +24,36 @@ Every text is public domain, CC0 or CC-BY, so the corpus and any weights trained
 - **Orthodox Daily Prayers** (St. Tikhon's, 1982). Gutenberg treats it as public domain in the US, but it is still in copyright elsewhere.
 - **Bahá'í prayers.** The Gutenberg edition is marked as copyrighted.
 - **Modern rewordings found inside old texts.** Wikisource contributors have reworded Rig Veda Book 10, Hymn 34, and avesta.org's Afrinagan Dahman is a later translation, not the Sacred Books of the East one. Neither is clearly public domain, so both are cut. The notes column in the table records each cut like this.
-- **Indigenous ceremonies** (Navajo chants, the Iroquois Condolence ritual and others). Public-domain ethnographic records of them exist, but these are the living sacred practices of particular communities. Whether to include them is a decision for the project, not the scraper.
+- **Indigenous ceremonies** (Navajo chants, the Iroquois Condolence ritual and others). Public-domain ethnographic records of them exist, but these are the living sacred practices of particular communities. Whether to include them is a decision for the project, not the scraper. Japan's own indigenous traditions are the exception: the project chose to include Chiri Yukie's *Ainu Shin'yōshū* (アイヌ神謡集, 1923) and the Ryukyuan *Omoro Sōshi* (おもろさうし). Both were already published, public-domain books.
+- **Japanese texts that are still in copyright, or may be:** the Jinja Honchō Ōharae (1948), the modern Catholic Hail Mary (2011), the 2000 common Lord's Prayer, and postwar hymnals. The Japanese Qur'an on Wikisource is an editor's private translation under CC BY-SA, so the 1920 Sakamoto translation is used instead. The *Omoro Sōshi* on Japanese Wikisource appears to take its kanji from a modern edition that is still in copyright, and has been nominated for deletion there, so Iha Fuyū's 1925 edition is used instead.
 
 ## Known gaps
 
 - **Vedas:** the Samaveda is not fully transcribed on Wikisource and is not included. Only Book 1 of the Atharva-Veda and Kanda I of the Yajurveda are included.
-- **Shinto:** only one norito, the Toshigoi harvest prayer from the Engishiki. No other public-domain English norito were in a form that could be cleaned. The Japanese originals of the Engishiki norito are public domain on ja.wikisource if a Japanese layer is wanted.
+- **Shinto (English):** only one norito, the Toshigoi harvest prayer from the Engishiki. No other public-domain English norito were in a form that could be cleaned. The Japanese layer has the Ōharae and other norito in the original.
 - **Jainism:** the Kalpa Sutra is cleaned OCR, so expect some garbled names.
 - **Zoroastrianism:** the Yasna is represented only by an anthology selection. avesta.org asks crawlers to stay off its Yasna pages, so it is not scraped.
-- **Balance:** Christianity (33%) and Hinduism (24%, mostly the Rig Veda) supply over half the words. Shinto, Confucianism and Sikhism together are under 1%. Weight or sample by tradition at training time if every voice should carry equally. The table below gives the counts.
+- **Japanese: no Judaism, Sikhism, Confucianism or ancient Greek religion.** No public-domain Japanese siddur, Guru Granth Sahib, Confucian ritual text or Orphic hymns could be found in a usable form. Hebrew liturgy reaches the Japanese layer only through the Psalms.
+- **Japanese OCR:** the Qur'an, Avesta, Rig Veda, Bhagavad Gita, Kalpa Sutra and Book of the Dead come from the National Diet Library's OCR of the *Sekai Seiten Zenshū* (世界聖典全集, 1920–1929). The build drops furigana, running heads and page numbers, but expect misread kanji, stray verse numbers, the odd repeated phrase and some lines of nonsense. In the Book of the Dead, text the OCR read off the plates and most of Budge's descriptions of the vignettes are removed. Most of the Japanese texts, OCR or not, are in prewar spelling (歴史的仮名遣い) and old kanji.
+- **Ainu:** the *Ainu Shin'yōshū* is in the Japanese layer as Chiri Yukie's own Japanese translation of its thirteen kamuy yukar. The Ainu original, which she wrote down in Latin script, is left out, as are her preface and notes.
+- **Ryukyuan:** the *Omoro Sōshi* (all 22 books, about 1,550 songs) is the National Diet Library's OCR of Iha Fuyū's *Kōtei Omoro Sōshi* (校訂おもろさうし, 1925). It is the noisiest text in the corpus. The build repairs the commonest misreadings (the repeat mark 又 read as katakana, the old kana し read as kanji) and sets one song to a paragraph, but expect wrong kana, book titles run into the line before them, and some of the old glosses that were printed beside the songs left inside the lines.
+- **Japanese Buddhism:** the sutras are in kanbun (classical Chinese), as Japanese temples chant them. Chapter 16 of the Lotus Sutra is not transcribed on Wikisource, so only chapters 2 and 25 are included.
+- **Japanese Orthodox psalter:** the twentieth kathisma (Psalms 143–150) is not transcribed on Wikisource. The Meiji Protestant psalter is complete.
+- **Balance:** in English, Christianity (33%) and Hinduism (24%, mostly the Rig Veda) supply over half the words, and Shinto, Confucianism and Sikhism together are under 1%. In Japanese, three long OCR texts, the Qur'an (21%), the Avesta (20%) and the Book of the Dead (18%), make up three fifths of the characters, and the seven OCR texts together make up three quarters. Of Japan's own traditions, only the Ryukyuan *Omoro Sōshi* (10%) is large: Buddhism is 5%, the Ainu songs 1.5%, Tenrikyo 0.2% and Shinto 0.1%. Weight or sample by tradition at training time if every voice should carry equally, and consider down-weighting the OCR texts so their noise does not set the model's style. The tables below give the counts.
 
 ## Layout
 
 ```
 corpus/sources.toml     the manifest: every source, its licence, and how it is fetched and cleaned
 corpus/raw/             downloads (not in git; rebuilt by tools/fetch.py)
-corpus/clean/<tradition>/<id>.txt   one cleaned text per source
-corpus/corpus.jsonl     the same text in ~1,500-token chunks, with metadata
+corpus/clean/<language>/<tradition>/<id>.txt   one cleaned text per source (language: en, ja)
+corpus/corpus.en.jsonl  the English text in ~1,500-token chunks (6,000 characters), with metadata
+corpus/corpus.ja.jsonl  the Japanese text in 2,000-character chunks, with metadata
 tools/fetch.py          downloads the sources
 tools/build.py          cleans them, writes the JSONL, and rewrites the table below
 ```
 
-Each line of `corpus.jsonl` has the fields `id`, `source`, `tradition`, `branch`, `title`, `license` and `text`.
+Each line of the JSONL files has the fields `id`, `source`, `language`, `tradition`, `branch`, `title`, `license` and `text`. In English, prose that was hard-wrapped in the source is rejoined into one line per paragraph, and verse keeps its lines. Japanese text keeps all its line breaks.
 
 ## Rebuilding
 
@@ -52,15 +64,17 @@ python3 -I tools/fetch.py     # downloads anything missing, politely (pauses bet
 python3 -I tools/build.py     # cleans everything and regenerates corpus/ and the table below
 ```
 
-The fetcher keeps to each site's rules. Wikisource is read through its API, with pauses between requests, and avesta.org's robots.txt exclusions are respected. sacred-texts.com sits behind a bot wall, so it is not used. Its texts were taken from Wikisource, Gutenberg or avesta.org instead.
+The fetcher keeps to each site's rules. Wikisource is read through its API, with pauses between requests (8 seconds on Japanese Wikisource, which rate-limits harder), and avesta.org's robots.txt exclusions are respected. Aozora Bunko texts are downloaded as its published zip files, and the National Diet Library's OCR through its public API, outside the paths its robots.txt excludes. sacred-texts.com sits behind a bot wall, so it is not used. Its texts were taken from Wikisource, Gutenberg or avesta.org instead.
 
 To add a text, add a `[[source]]` entry to `corpus/sources.toml`, run both commands, and read the result in `corpus/clean/`.
 
 ## Sources
 
-Retrieved December 2026. Word counts are after cleaning.
+Retrieved December 2026. Counts are after cleaning: words for English, characters (not counting spaces or line breaks) for Japanese.
 
 <!-- sources:start -->
+### English
+
 | Tradition | Text | Translator / editor | Date | Licence | Words | Source |
 |---|---|---|---|---|---:|---|
 | Christianity (Anglican) | **The Book of Common Prayer, with the Scottish Liturgy**<br>*From Morning Prayer to the end of the occasional offices and Psalter; the calendar, lectionary tables and Thirty-Nine Articles are left out.* | Church of England / Episcopal Church in Scotland | 1662; Scottish edition 1912 | Public domain (US) | 179,890 | <https://www.gutenberg.org/ebooks/29622> |
@@ -112,4 +126,50 @@ Retrieved December 2026. Word counts are after cleaning.
 | Confucianism | 5,104 | 0.4% |
 | Shinto | 1,287 | 0.1% |
 | **Total** | **1,386,893** | |
+
+### Japanese
+
+| Tradition | Text | Translator / editor | Date | Licence | Characters | Source |
+|---|---|---|---|---|---:|---|
+| Shinto | **祝詞 (norito): 六月晦大祓 (Engishiki), 大祓詞 (1914), 祓詞, 天津祝詞**<br>*The Engishiki Ōharae in its kanji text (the hiragana reading beside it is left out); the 1914 Home Ministry Ōharae in Wikisource's transcription with hiragana for katakana and man'yōgana; the Harae-kotoba; Hirata's Amatsu-norito. The 1948 Jinja Honchō text is left out: it may still be in copyright in the US.* | 延喜式 Engishiki; 内務省 Home Ministry; 平田篤胤 Hirata Atsutane | 927; 1831; 1914 | Public domain | 1,996 | <https://ja.wikisource.org/wiki/大祓詞> |
+| Buddhism (Mahayana, all schools) | **般若波羅蜜多心経 (Heart Sutra)**<br>*The Chinese text as chanted in Japan, in one version. The page's Sanskrit text, readings, kundoku, modern translation and two further versions (Taishō and the Wang Xizhi stele) are left out.* | 玄奘 Xuanzang (tr.); text from 小林正盛 Kobayashi Shōsei (ed.), 真言宗聖典 | 649; ed. 1926 | Public domain | 1,150 | <https://ja.wikisource.org/wiki/般若心経> |
+| Buddhism (Pure Land) | **浄土三部経 (the three Pure Land sutras): 仏説無量寿経, 仏説観無量寿経, 仏説阿弥陀経** | 康僧鎧 Saṅghavarman, 畺良耶舎 Kālayaśas, 鳩摩羅什 Kumārajīva (tr.) | 3rd–5th c. | Public domain | 31,294 | <https://ja.wikisource.org/wiki/仏説阿弥陀経> |
+| Buddhism (Pure Land) | **正信念仏偈, 讃阿弥陀仏偈, 願生偈, 十二礼, 一枚起請文, 横川法語, 白骨の御文**<br>*Gathas recited in Jōdo-shū and Jōdo Shinshū services, Hōnen's One-Sheet Document, Genshin's Yokawa Hōgo and Rennyo's White Ashes letter. A modernised reading of the One-Sheet Document on the same page is left out.* | 親鸞 Shinran; 曇鸞 Tanluan; 世親 Vasubandhu; 龍樹 Nāgārjuna (attr.); 法然 Hōnen; 源信 Genshin; 蓮如 Rennyo | 5th c.–15th c. | Public domain | 8,503 | <https://ja.wikisource.org/wiki/正信念仏偈> |
+| Buddhism (Tendai, Nichiren) | **妙法蓮華経 方便品第二, 観世音菩薩普門品第二十五 (Lotus Sutra ch. 2, and ch. 25, the Kannon Sutra)**<br>*The two chapters most often recited; chapter 16 is not transcribed on Wikisource.* | 鳩摩羅什 Kumārajīva (tr.); Taishō Tripiṭaka edition | 406; Taishō ed. 1925 | Public domain | 7,444 | <https://ja.wikisource.org/wiki/大正新脩大蔵経/第九巻法華部全・華嚴部上/妙法蓮華經> |
+| Buddhism (Shingon) | **般若波羅蜜多理趣品 (Rishukyō)** | 不空 Amoghavajra (tr.) | 8th c. | Public domain | 3,013 | <https://ja.wikisource.org/wiki/大楽金剛不空真實三昧耶経_般若波羅蜜多理趣品> |
+| Buddhism (Zen and other schools) | **普勧坐禅儀 (Fukan zazengi), 唯識三十頌, 四弘誓願, 回向文, 転読大般若経中唱文**<br>*Dōgen's Fukan zazengi (Sōtō), the Thirty Verses (Hossō), the Four Great Vows, dedications of merit used across schools, and the Daihannya chant.* | 道元 Dōgen; 世親 Vasubandhu / 玄奘 Xuanzang (tr.); 智顗 Zhiyi; various | 7th c.–1227 | Public domain | 1,874 | <https://ja.wikisource.org/wiki/回向文> |
+| Buddhism (early Buddhism) | **法句経 (Dhammapada)**<br>*Verses only: Ogiwara's preface and his glossary notes between the verses are left out.* | 荻原雲来 Ogiwara Unrai (tr.), via Aozora Bunko | 1935 | Public domain | 19,685 | <https://www.aozora.gr.jp/cards/001529/card45958.html> |
+| Christianity (Eastern Orthodox) | **聖詠経 (the Psalter, by kathisma)**<br>*Kathismata 1–19; the twentieth is not transcribed on Wikisource.* | ハリストス正教会本会 Japanese Orthodox Church (tr.) | 1901 | Public domain | 73,148 | <https://ja.wikisource.org/wiki/聖詠経> |
+| Christianity (Eastern Orthodox) | **正教会の奉事と祈祷 (Orthodox services and prayers): 聖体礼儀, 聖パスハ, 大斎第一週間, 八調の品第詞, 信経, daily prayers**<br>*The daily prayers are taken from a catechism (正教要理問答); its questions and answers are left out.* | ハリストス正教会本会 (tr.); 松本高太郎 Matsumoto Kōtarō (tr., 正教要理問答) | 1896–1909 | Public domain | 38,780 | <https://ja.wikisource.org/wiki/神聖なる聖体礼儀の歌章の次第> |
+| Christianity (Roman Catholic) | **公教会の祈り (Catholic prayers): 天使祝詞, 使徒信経, 償の祈祷, ミサ通常文**<br>*The Hail Mary in its 1935 wording; the 2011 version on the same page is still in copyright and is left out.* | Émile Raguet エミール・ラゲ (ed., 1903); 天主公教会 (1911); 光明社『公教祈祷書』 (1935) | 1903–1935 | Public domain | 2,270 | <https://ja.wikisource.org/wiki/天使祝詞> |
+| Christianity (Anglican) | **日本聖公会祈祷書 (Book of Common Prayer): psalms and the three creeds** | 日本聖公会 Nippon Sei Ko Kai | 1941 | Public domain | 8,259 | <https://ja.wikisource.org/wiki/ニケア信経> |
+| Christianity (ecumenical) | **主の祈り (the Lord's Prayer), five historic versions**<br>*The 2000 Catholic–Anglican common version on the same page is still in copyright and is left out.* | Protestant (1880), Anglican (1903), Presbyterian (1933), Catholic (1935), Orthodox | 1880–1935 | Public domain | 722 | <https://ja.wikisource.org/wiki/主の祈り> |
+| Christianity (Protestant) | **詩篇 (Psalms), 文語訳 Meiji version** | 明治元訳 translation committee (J. C. Hepburn, S. R. Brown, G. F. Verbeck, 松山高吉 and others) | 1887 | Public domain | 94,380 | <https://ja.wikisource.org/wiki/詩篇(文語訳)> |
+| Christianity (Protestant, Anglican) | **讃美歌 (hymns): いつくしみ深き, 聖なる聖なる聖なるかな, 天にはさかえ, ああベツレヘムよ, いざ歌えいざ祝え, 貴きみかみよ**<br>*One public-domain version of each hymn (1891, 1903, 1910 or 1931); later hymnals on the same pages are left out, as are hymn numbers, tune names and metres.* | hymnal committees of the Japanese churches | 1891–1931 | Public domain | 1,221 | <https://ja.wikisource.org/wiki/いつくしみ深き> |
+| Tenrikyo | **みかぐらうた (Mikagura-uta, the service songs)** | 中山みき Nakayama Miki | 1866–1882 | Public domain | 3,343 | <https://ja.wikisource.org/wiki/みかぐらうた> |
+| Taoism | **老子道徳経 (Tao Te Ching), 書き下し文**<br>*Inoue's Japanese reading (書き下し) only; the Chinese text with kaeriten is left out.* | 井上秀天 Inoue Shūten (kundoku), 老子の新研究 | 1928 | Public domain | 13,048 | <https://ja.wikisource.org/wiki/老子道徳経> |
+| Ainu religion | **アイヌ神謡集 (Ainu Shin'yōshū: kamuy yukar, songs the gods sing of themselves)**<br>*Chiri's Japanese translations of the thirteen songs. Her preface, her notes, and the Ainu original in Latin script are left out of the Japanese layer.* | 知里幸恵 Chiri Yukie (transcription and tr.), via Aozora Bunko | 1923 | Public domain | 20,143 | <https://www.aozora.gr.jp/cards/001529/card44909.html> |
+| Ryukyuan religion | **おもろさうし (Omoro Sōshi: the sacred songs of the Ryukyu Kingdom), books 1–22**<br>*Three volumes: https://dl.ndl.go.jp/pid/982986, https://dl.ndl.go.jp/pid/982987 and https://dl.ndl.go.jp/pid/982988. OCR from the National Diet Library of Iha's edition, which keeps the original hiragana; expect misread kana, and book titles run into the line before them. Iha's preface and afterword, the 1710 postscript, the song numbers and cross-references, and glosses that stand on their own line are removed; glosses run into a song line are still there. The version on Japanese Wikisource is not used: its kanji appear to follow a modern edition that is still in copyright.* | 首里王府 Shuri royal government (comp.); 伊波普猷 Iha Fuyū (ed.), 校訂おもろさうし | 1531–1623; ed. 1925 | Public domain | 138,704 | <https://dl.ndl.go.jp/pid/982986> |
+| Islam | **コーラン經 (the Qur'an)**<br>*Two volumes: https://dl.ndl.go.jp/pid/946600 and https://dl.ndl.go.jp/pid/946601. OCR from the National Diet Library; expect misread characters and stray verse numbers.* | 坂本健一 Sakamoto Ken'ichi (tr.), 世界聖典全集 | 1920 | Public domain | 286,736 | <https://dl.ndl.go.jp/pid/946600> |
+| Zoroastrianism | **アヱスタ經 (Avesta): ヤスナ with the Gathas, ヸスパラッド, アーフリーナガーン, ガー, ニヤーイシ, シーローザー, ヤシト**<br>*Two volumes: https://dl.ndl.go.jp/pid/946595 and https://dl.ndl.go.jp/pid/946594. OCR from the National Diet Library; expect misread characters. The Yasna, Visperad, Afrinagans, Gahs, Nyayis, Sirozas and Yashts; the Vendidad (law, not liturgy) is left out.* | 木村鷹太郎 Kimura Takatarō (tr., from Mills and Darmesteter), 世界聖典全集 | 1920–1921 | Public domain | 275,983 | <https://dl.ndl.go.jp/pid/946595> |
+| Hinduism (Vedic) | **梨倶吠陀讃歌 (Rig Veda hymns, a selection, with a few from the Atharva Veda)**<br>*OCR from the National Diet Library; expect misread characters.* | 高楠順次郎 Takakusu Junjirō (tr.), 印度古聖歌, 世界聖典全集 | 1929 | Public domain | 37,413 | <https://dl.ndl.go.jp/pid/946617> |
+| Hinduism | **聖婆伽梵神歌 (Bhagavad Gita)**<br>*OCR from the National Diet Library; expect misread characters.* | 高楠順次郎 Takakusu Junjirō (tr.), 印度古聖歌, 世界聖典全集 | 1929 | Public domain | 39,549 | <https://dl.ndl.go.jp/pid/946617> |
+| Jainism (Svetambara) | **聖行經 (Kalpa Sūtra): 大雄の生涯 (the Life of Mahāvīra)**<br>*OCR from the National Diet Library; expect misread characters.* | 鈴木重信 Suzuki Shigenobu (tr.), 耆那教聖典, 世界聖典全集 | 1920 | Public domain | 22,652 | <https://dl.ndl.go.jp/pid/946593> |
+| Ancient Egyptian religion | **死者之書 (the Book of the Dead), with the Book of Breathings**<br>*Two volumes: https://dl.ndl.go.jp/pid/946596 and https://dl.ndl.go.jp/pid/946597. OCR from the National Diet Library; expect misread characters. Text the OCR read off the plates is dropped, and so are most of Budge's descriptions of the vignettes (頭畫); the papyrus line numbers remain in places.* | 田中達 Tanaka Tatsu (tr., from Budge 1901), 世界聖典全集 | 1920 | Public domain | 242,209 | <https://dl.ndl.go.jp/pid/946596> |
+
+| Tradition | Characters | Share |
+|---|---:|---:|
+| Islam | 286,736 | 20.9% |
+| Zoroastrianism | 275,983 | 20.1% |
+| Ancient Egyptian religion | 242,209 | 17.6% |
+| Christianity | 218,780 | 15.9% |
+| Ryukyuan religion | 138,704 | 10.1% |
+| Hinduism | 76,962 | 5.6% |
+| Buddhism | 72,963 | 5.3% |
+| Jainism | 22,652 | 1.6% |
+| Ainu religion | 20,143 | 1.5% |
+| Taoism | 13,048 | 0.9% |
+| Tenrikyo | 3,343 | 0.2% |
+| Shinto | 1,996 | 0.1% |
+| **Total** | **1,373,519** | |
 <!-- sources:end -->

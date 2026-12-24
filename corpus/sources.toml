@@ -7,7 +7,12 @@
 # Fields
 #   id, tradition, branch, title, by (translator or editor), year,
 #   license, url (where a person can see the source)
-#   fetch: exactly one of gutenberg / wikisource / sefaria / suttacentral / urls
+#   language: "en" (the default) or "ja"; Japanese entries are at the end
+#   fetch: exactly one of gutenberg / wikisource / sefaria / suttacentral /
+#          aozora (zip URL) / ndl (National Diet Library OCR: pid + frames) / urls
+#   wikisource: pages, prefix + match, or scans; batch_pages renders several
+#          pages per request; drop_sections (regex on section headings, or a
+#          table of them keyed by page title) removes those sections
 #   clean: start / end (regex; keep text from the first `start` match up to the
 #          first `end` match after it), cut (pairs of regexes; remove each span
 #          from the first to the next match of the second), drop (regexes; the
@@ -519,3 +524,505 @@ start = '^THE HOMERIC HYMNS\n+I\. TO DIONYSUS \d+'
 end = '^HOMER’S EPIGRAMS'
 drop = ['\(ll\. [\d\-–, ]+\) ?', ' ?(?<=\D)2[5-6]\d\d\b', '^\*( +\*)+ *$']
 notes = "From the Loeb volume Hesiod, the Homeric Hymns and Homerica; the hymns only."
+# ==================================================================== Japanese
+#
+# language = "ja"; sizes are counted in characters. Three kinds of source:
+#   Japanese Wikisource: born-digital transcriptions of printed editions. Only
+#     the texts themselves are kept; sections of readings (読み), kundoku (訓読)
+#     and modern translations (現代語訳, often contributors' own and so CC BY-SA)
+#     are dropped with drop_sections. Furigana is dropped.
+#   Aozora Bunko: public-domain e-texts.
+#   National Diet Library OCR of the Sekai Seiten Zenshū (世界聖典全集, 1920–23),
+#     Japan's counterpart to the Sacred Books of the East, for the traditions
+#     with no other public-domain Japanese text. NDL marks every volume used
+#     here as public domain (PDM). OCR: expect misread characters.
+# Each text is public domain in Japan and in the US: published before 1931, or
+# its Japanese copyright had ended by 1996.
+
+# ------------------------------------------------------------------- Shinto
+
+[[source]]
+id = "ja-norito"
+language = "ja"
+tradition = "Shinto"
+branch = ""
+title = "祝詞 (norito): 六月晦大祓 (Engishiki), 大祓詞 (1914), 祓詞, 天津祝詞"
+by = "延喜式 Engishiki; 内務省 Home Ministry; 平田篤胤 Hirata Atsutane"
+year = "927; 1831; 1914"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/大祓詞"
+notes = "The Engishiki Ōharae in its kanji text (the hiragana reading beside it is left out); the 1914 Home Ministry Ōharae in Wikisource's transcription with hiragana for katakana and man'yōgana; the Harae-kotoba; Hirata's Amatsu-norito. The 1948 Jinja Honchō text is left out: it may still be in copyright in the US."
+drop = ['^(ひらがな・新漢字版|仮名混じり文)$']
+[source.wikisource]
+pages = ["六月晦大祓祝詞", "大祓詞 (内務省訓令中)", "祓詞", "天津祝詞"]
+batch_pages = 10
+drop_sections = '^(原文|原文（宣命書き）|読み|平仮名文)$'
+
+# ----------------------------------------------------------------- Buddhism
+
+[[source]]
+id = "ja-hannya-shingyo"
+language = "ja"
+tradition = "Buddhism"
+branch = "Mahayana, all schools"
+title = "般若波羅蜜多心経 (Heart Sutra)"
+by = "玄奘 Xuanzang (tr.); text from 小林正盛 Kobayashi Shōsei (ed.), 真言宗聖典"
+year = "649; ed. 1926"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/般若心経"
+notes = "The Chinese text as chanted in Japan, in one version. The page's Sanskrit text, readings, kundoku, modern translation and two further versions (Taishō and the Wang Xizhi stele) are left out."
+drop = ['^玄奘訳テキスト$', '^小林正盛 編.*$', '^句点の打ち方を.*$']
+[source.wikisource]
+pages = ["般若心経"]
+drop_sections = '梵文|読み|訓み下し|語の解説|現代語訳|脚注|大正新修|集王聖教序'
+
+[[source]]
+id = "ja-jodo-sanbukyo"
+language = "ja"
+tradition = "Buddhism"
+branch = "Pure Land"
+title = "浄土三部経 (the three Pure Land sutras): 仏説無量寿経, 仏説観無量寿経, 仏説阿弥陀経"
+by = "康僧鎧 Saṅghavarman, 畺良耶舎 Kālayaśas, 鳩摩羅什 Kumārajīva (tr.)"
+year = "3rd–5th c."
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/仏説阿弥陀経"
+drop = ['^(白文|巻上|巻下)$']
+[source.wikisource]
+pages = ["仏説無量寿経", "仏説観無量寿経", "仏説阿弥陀経"]
+batch_pages = 3
+drop_sections = '現代語訳|脚注|参考文献'
+
+[[source]]
+id = "ja-jodo-hymns-and-letters"
+language = "ja"
+tradition = "Buddhism"
+branch = "Pure Land"
+title = "正信念仏偈, 讃阿弥陀仏偈, 願生偈, 十二礼, 一枚起請文, 横川法語, 白骨の御文"
+by = "親鸞 Shinran; 曇鸞 Tanluan; 世親 Vasubandhu; 龍樹 Nāgārjuna (attr.); 法然 Hōnen; 源信 Genshin; 蓮如 Rennyo"
+year = "5th c.–15th c."
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/正信念仏偈"
+notes = "Gathas recited in Jōdo-shū and Jōdo Shinshū services, Hōnen's One-Sheet Document, Genshin's Yokawa Hōgo and Rennyo's White Ashes letter. A modernised reading of the One-Sheet Document on the same page is left out."
+drop = ['^(原文|白文)$']
+[source.wikisource]
+pages = ["正信念仏偈", "讃阿弥陀仏偈", "無量寿経優婆提舎願生偈", "十二礼", "一枚起請文", "横川法語", "白骨の御文"]
+batch_pages = 7
+drop_sections = '訓読|脚注|関連項目|現代語訳|参考文献|読みくだし例|外部リンク'
+
+[[source]]
+id = "ja-lotus-sutra-chapters"
+language = "ja"
+tradition = "Buddhism"
+branch = "Tendai, Nichiren"
+title = "妙法蓮華経 方便品第二, 観世音菩薩普門品第二十五 (Lotus Sutra ch. 2, and ch. 25, the Kannon Sutra)"
+by = "鳩摩羅什 Kumārajīva (tr.); Taishō Tripiṭaka edition"
+year = "406; Taishō ed. 1925"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/大正新脩大蔵経/第九巻法華部全・華嚴部上/妙法蓮華經"
+notes = "The two chapters most often recited; chapter 16 is not transcribed on Wikisource."
+[source.wikisource]
+pages = ["大正新脩大蔵経/第九巻法華部全・華嚴部上/妙法蓮華經/方便品第二",
+         "大正新脩大蔵経/第九巻法華部全・華嚴部上/妙法蓮華經/觀世音菩薩普門品第二十五"]
+batch_pages = 2
+drop_sections = '脚注|関連リンク'
+
+[[source]]
+id = "ja-rishukyo"
+language = "ja"
+tradition = "Buddhism"
+branch = "Shingon"
+title = "般若波羅蜜多理趣品 (Rishukyō)"
+by = "不空 Amoghavajra (tr.)"
+year = "8th c."
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/大楽金剛不空真實三昧耶経_般若波羅蜜多理趣品"
+[source.wikisource]
+pages = ["大楽金剛不空真實三昧耶経 般若波羅蜜多理趣品"]
+
+[[source]]
+id = "ja-buddhist-daily-chants"
+language = "ja"
+tradition = "Buddhism"
+branch = "Zen and other schools"
+title = "普勧坐禅儀 (Fukan zazengi), 唯識三十頌, 四弘誓願, 回向文, 転読大般若経中唱文"
+by = "道元 Dōgen; 世親 Vasubandhu / 玄奘 Xuanzang (tr.); 智顗 Zhiyi; various"
+year = "7th c.–1227"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/回向文"
+notes = "Dōgen's Fukan zazengi (Sōtō), the Thirty Verses (Hossō), the Four Great Vows, dedications of merit used across schools, and the Daihannya chant."
+drop = ['^(原文|白文|天台宗・真言宗・日蓮宗|浄土真宗)$', '^「.*」$']
+[source.wikisource]
+pages = ["普勸坐禪儀", "唯識三十頌", "四弘誓願", "回向文", "転読大般若経中唱文"]
+batch_pages = 5
+drop_sections = '読み|訓読|現代語訳|参考文献|原文出典'
+
+[[source]]
+id = "ja-dhammapada-ogiwara"
+language = "ja"
+tradition = "Buddhism"
+branch = "early Buddhism"
+title = "法句経 (Dhammapada)"
+by = "荻原雲来 Ogiwara Unrai (tr.), via Aozora Bunko"
+year = "1935"
+license = "Public domain"
+url = "https://www.aozora.gr.jp/cards/001529/card45958.html"
+aozora = "https://www.aozora.gr.jp/cards/001529/files/45958_ruby_29528.zip"
+notes = "Verses only: Ogiwara's preface and his glossary notes between the verses are left out."
+start = '^第一　雙敍の部$'
+drop = ['^.*―.*$',  # glossary notes: "term―explanation"
+        '^(二首づつ對比して|「華」を多くの善に|健闥婆は|魔羅又は|梵は造物主|直者阿羅漢|初の「五」は|文中「去る」).*$']
+
+# ------------------------------------------------------------- Christianity
+
+[[source]]
+id = "ja-orthodox-psalter"
+language = "ja"
+tradition = "Christianity"
+branch = "Eastern Orthodox"
+title = "聖詠経 (the Psalter, by kathisma)"
+by = "ハリストス正教会本会 Japanese Orthodox Church (tr.)"
+year = "1901"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/聖詠経"
+notes = "Kathismata 1–19; the twentieth is not transcribed on Wikisource."
+[source.wikisource]
+pages = ["第一「カフィズマ」", "第二「カフィズマ」", "第三「カフィズマ」", "第四「カフィズマ」",
+         "第五「カフィズマ」", "第六「カフィズマ」", "第七「カフィズマ」", "第八「カフィズマ」",
+         "第九「カフィズマ」", "第十「カフィズマ」", "第十一「カフィズマ」", "第十二「カフィズマ」",
+         "第十三「カフィズマ」", "第十四「カフィズマ」", "第十五「カフィズマ」", "第十六「カフィズマ」",
+         "第十七「カフィズマ」", "第十八「カフィズマ」", "第十九「カフィズマ」"]
+batch_pages = 5
+
+[[source]]
+id = "ja-orthodox-services"
+language = "ja"
+tradition = "Christianity"
+branch = "Eastern Orthodox"
+title = "正教会の奉事と祈祷 (Orthodox services and prayers): 聖体礼儀, 聖パスハ, 大斎第一週間, 八調の品第詞, 信経, daily prayers"
+by = "ハリストス正教会本会 (tr.); 松本高太郎 Matsumoto Kōtarō (tr., 正教要理問答)"
+year = "1896–1909"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/神聖なる聖体礼儀の歌章の次第"
+notes = "The daily prayers are taken from a catechism (正教要理問答); its questions and answers are left out."
+drop = ['^(問|答)[　 ].*$']
+[source.wikisource]
+drop_sections = '脚注'
+pages = ["神聖なる聖体礼儀の歌章の次第", "聖パスハの奉事", "大斎第一週間奉事式略", "大斎第一週間奉事式略 2",
+         "大斎第一週間奉事式略 3", "大斎第一週間奉事式略 4", "大齋の晩課及び先備聖体礼儀の「主よ爾に籲ぶ」",
+         "八調の品第詞 (ステペンナ)", "信経",
+         "正教要理問答/朝の祈祷文", "正教要理問答/昼の祈祷文", "正教要理問答/暮の祈祷文",
+         "正教要理問答/税吏の祈祷", "正教要理問答/聖神に捧ぐる祈祷", "正教要理問答/聖三者讃美の祈祷",
+         "正教要理問答/聖三の祈祷", "正教要理問答/主の祈祷", "正教要理問答/聖母讃頌の祈祷",
+         "正教要理問答/讃美の祈祷", "正教要理問答/神の子イイススハリストスに捧ぐる祈祷",
+         "正教要理問答/イイススハリストスに捧ぐる祈祷", "正教要理問答/守護神使に捧ぐる祈祷",
+         "正教要理問答/十字架讃頌", "正教要理問答/第五十聖詠", "正教要理問答/皇帝の為に捧ぐる祈祷"]
+batch_pages = 6
+
+[[source]]
+id = "ja-catholic-prayers"
+language = "ja"
+tradition = "Christianity"
+branch = "Roman Catholic"
+title = "公教会の祈り (Catholic prayers): 天使祝詞, 使徒信経, 償の祈祷, ミサ通常文"
+by = "Émile Raguet エミール・ラゲ (ed., 1903); 天主公教会 (1911); 光明社『公教祈祷書』 (1935)"
+year = "1903–1935"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/天使祝詞"
+notes = "The Hail Mary in its 1935 wording; the 2011 version on the same page is still in copyright and is left out."
+[source.wikisource]
+pages = ["天使祝詞", "使徒信経 (天主公教会1911年)", "人類の忘恩に対する償の祈祷", "ミサ通常文・キリエ・グロリア"]
+batch_pages = 4
+drop_sections = '\(2\)'
+
+[[source]]
+id = "ja-anglican-prayer-book"
+language = "ja"
+tradition = "Christianity"
+branch = "Anglican"
+title = "日本聖公会祈祷書 (Book of Common Prayer): psalms and the three creeds"
+by = "日本聖公会 Nippon Sei Ko Kai"
+year = "1941"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/ニケア信経"
+[source.wikisource]
+pages = ["詩四篇・三十一篇・九十一篇 (日本聖公会訳)", "詩二十三篇・三十九篇・九十篇 (日本聖公会訳)",
+         "詩七十一篇・百十六篇 (日本聖公会訳)", "詩九十二篇・九十五篇・九十八篇・百篇 (日本聖公会訳)",
+         "使徒信経 (日本聖公会1941年)", "ニケア信経", "アタナシオ信経"]
+batch_pages = 7
+
+[[source]]
+id = "ja-lords-prayer"
+language = "ja"
+tradition = "Christianity"
+branch = "ecumenical"
+title = "主の祈り (the Lord's Prayer), five historic versions"
+by = "Protestant (1880), Anglican (1903), Presbyterian (1933), Catholic (1935), Orthodox"
+year = "1880–1935"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/主の祈り"
+notes = "The 2000 Catholic–Anglican common version on the same page is still in copyright and is left out."
+drop = ['^(プロテスタント|カトリック教会|日本聖公会|長老教会|日本ハリストス正教会).*$']
+[source.wikisource]
+pages = ["主の祈り"]
+drop_sections = '共通口語訳'
+
+[[source]]
+id = "ja-meiji-psalms"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant"
+title = "詩篇 (Psalms), 文語訳 Meiji version"
+by = "明治元訳 translation committee (J. C. Hepburn, S. R. Brown, G. F. Verbeck, 松山高吉 and others)"
+year = "1887"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/詩篇(文語訳)"
+drop = ['^\d+:\d+$', '^『?w:.*$']
+[source.wikisource]
+pages = ["詩篇(文語訳)"]
+
+[[source]]
+id = "ja-hymns"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant, Anglican"
+title = "讃美歌 (hymns): いつくしみ深き, 聖なる聖なる聖なるかな, 天にはさかえ, ああベツレヘムよ, いざ歌えいざ祝え, 貴きみかみよ"
+by = "hymnal committees of the Japanese churches"
+year = "1891–1931"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/いつくしみ深き"
+notes = "One public-domain version of each hymn (1891, 1903, 1910 or 1931); later hymnals on the same pages are left out, as are hymn numbers, tune names and metres."
+drop = ['^※（.*）$', '^.*[A-Za-z].*$', '^参考:.*$', '^『.*』（\d{4}年）$',
+        '^[〇一二三四五六七八九]+　\S+　[〇一二三四五六七八九・]+$']
+[source.wikisource]
+pages = ["いつくしみ深き", "聖なる聖なる聖なるかな", "天にはさかえ", "ああベツレヘムよ", "いざ歌えいざ祝え", "貴きみかみよ"]
+batch_pages = 6
+[source.wikisource.drop_sections]
+"いつくしみ深き" = '1922|1931|関連項目'
+"聖なる聖なる聖なるかな" = '1922|1954'
+"天にはさかえ" = '1891|1922|1931|1954|1959|2001|2006'
+"ああベツレヘムよ" = '1931|1954'
+"いざ歌えいざ祝え" = '1954'
+"貴きみかみよ" = '1954'
+
+# ----------------------------------------------------------------- Tenrikyo
+
+[[source]]
+id = "ja-mikagura-uta"
+language = "ja"
+tradition = "Tenrikyo"
+branch = ""
+title = "みかぐらうた (Mikagura-uta, the service songs)"
+by = "中山みき Nakayama Miki"
+year = "1866–1882"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/みかぐらうた"
+[source.wikisource]
+pages = ["みかぐらうた"]
+
+# ------------------------------------------------------------------- Taoism
+
+[[source]]
+id = "ja-laozi-inoue"
+language = "ja"
+tradition = "Taoism"
+branch = ""
+title = "老子道徳経 (Tao Te Ching), 書き下し文"
+by = "井上秀天 Inoue Shūten (kundoku), 老子の新研究"
+year = "1928"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/老子道徳経"
+notes = "Inoue's Japanese reading (書き下し) only; the Chinese text with kaeriten is left out."
+drop = ['^.*[㆐-㆟].*$']
+replace = [['^〈\s*', ''], ['\s*〉$', '']]
+[source.wikisource]
+pages = ["老子道徳経"]
+
+# ------------------------------------------ Ainu and Ryukyuan traditions
+# The sacred songs of Japan's two indigenous peoples, added at the user's request.
+
+[[source]]
+id = "ja-ainu-shinyoshu"
+language = "ja"
+tradition = "Ainu religion"
+branch = ""
+title = "アイヌ神謡集 (Ainu Shin'yōshū: kamuy yukar, songs the gods sing of themselves)"
+by = "知里幸恵 Chiri Yukie (transcription and tr.), via Aozora Bunko"
+year = "1923"
+license = "Public domain"
+url = "https://www.aozora.gr.jp/cards/001529/card44909.html"
+aozora = "https://www.aozora.gr.jp/cards/001529/files/44909_ruby_29000.zip"
+notes = "Chiri's Japanese translations of the thirteen songs. Her preface, her notes, and the Ainu original in Latin script are left out of the Japanese layer."
+start = '^アイヌ神謡集$'
+cut = [['^(?=.*[A-Za-z])', '^.*自らを?歌った謡']]   # each Ainu original and its notes, up to the next translation
+replace = [['（[０-９0-9]+）', '']]                   # note markers
+
+[[source]]
+id = "ja-omoro-soshi"
+language = "ja"
+tradition = "Ryukyuan religion"
+branch = ""
+title = "おもろさうし (Omoro Sōshi: the sacred songs of the Ryukyu Kingdom), books 1–22"
+by = "首里王府 Shuri royal government (comp.); 伊波普猷 Iha Fuyū (ed.), 校訂おもろさうし"
+year = "1531–1623; ed. 1925"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/982986"
+notes = "Three volumes: https://dl.ndl.go.jp/pid/982986, https://dl.ndl.go.jp/pid/982987 and https://dl.ndl.go.jp/pid/982988. OCR from the National Diet Library of Iha's edition, which keeps the original hiragana; expect misread kana, and book titles run into the line before them. Iha's preface and afterword, the 1710 postscript, the song numbers and cross-references, and glosses that stand on their own line are removed; glosses run into a song line are still there. The version on Japanese Wikisource is not used: its kanji appear to follow a modern edition that is still in copyright."
+start = '^きこゑ大きみ'
+kunoji = true
+drop = ['^[^ぁ-ゖ\n]*$']                                       # page heads, numbers, dates and kanji glosses: no kana
+replace = [
+    ['校訂おもろさうし', ''],                                     # running head
+    ['[〇一二三四五六七八九十廿]+の[〇一二三四五六七八九十]+', ''],      # cross-references: book の song
+    ['\(?[〇一二三四五六七八九]{1,3}\)(?=[^、\n]{0,25}ふし)', '\n'],  # song numbers, before the tune name
+    ['\(?[〇一二三四五六七八九]{1,3}\)', ''],                     # gloss markers
+    ['[ヌタマ](?=[ぁ-ゖ\u4e00-\u9fff])', '又'],                  # 又, the mark of a repeated line, misread
+    ['(?<!癸)[玄亥去]', 'し'],                                   # a variant kana し, read as kanji
+    ['ゑより', 'しより'],                                         # しより (Shuri), its し misread
+    ['[ァ-ヺ]', ''],                                            # katakana belongs to the glosses, not the songs
+    ['ふし一', 'ふし\n一'], ['(?<=.)又', '\n又'],               # each line on its own
+    ['^[〇一二三四五六七八九十]{1,3}(?=[^、\n]{0,25}ふし$)', ''],  # song numbers that lost their brackets
+    ['\n{2,}', '\n'],                                         # the OCR's column gaps
+    ['\n(?=[^\n]*ふし$)', '\n\n'],                           # one song a paragraph: it opens with its tune
+    ['\n(?=[^\n]*御(?:さうし|双紙)$)', '\n\n'], ['(御(?:さうし|双紙))\n', '\1\n\n'],  # book titles
+]
+[[source.ndl]]
+pid = "982986"
+frames = [23, 200]
+[[source.ndl]]
+pid = "982987"
+frames = [4, 186]
+end = '大正十四年九月'
+[[source.ndl]]
+pid = "982988"
+frames = [5, 180]
+skip = [179]
+end = '首里天尙益王'
+
+# ------------------------------------- Sekai Seiten Zenshū (NDL OCR) ---------
+
+[[source]]
+id = "ja-quran-sakamoto"
+language = "ja"
+tradition = "Islam"
+branch = ""
+title = "コーラン經 (the Qur'an)"
+by = "坂本健一 Sakamoto Ken'ichi (tr.), 世界聖典全集"
+year = "1920"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/946600"
+notes = "Two volumes: https://dl.ndl.go.jp/pid/946600 and https://dl.ndl.go.jp/pid/946601. OCR from the National Diet Library; expect misread characters and stray verse numbers."
+start = '大慈悲神の名に於て'
+drop = ['^[〇一二三四五六七八九十]+$', '^(コーラン|オーチン)經[上下]$']
+replace = [['^コーラン經[上下]', ''],  # running heads run into the first line of a page
+           # verse numbers, set small, come out as one or two katakana at the start of a verse
+           ['(?:(?<=^)|(?<=[。、」』）)\s]))[ニミロホヌェスョヨセカキャュル]{1,2}(?=[\u4e00-\u9fff\u3041-\u3096々〔（(『「])', '']]
+[[source.ndl]]
+pid = "946600"
+frames = [7, 192]
+end = 'コーラン經上終'
+[[source.ndl]]
+pid = "946601"
+frames = [8, 177]
+end = 'コーラン經下終'
+
+[[source]]
+id = "ja-avesta-kimura"
+language = "ja"
+tradition = "Zoroastrianism"
+branch = ""
+title = "アヱスタ經 (Avesta): ヤスナ with the Gathas, ヸスパラッド, アーフリーナガーン, ガー, ニヤーイシ, シーローザー, ヤシト"
+by = "木村鷹太郎 Kimura Takatarō (tr., from Mills and Darmesteter), 世界聖典全集"
+year = "1920–1921"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/946595"
+notes = "Two volumes: https://dl.ndl.go.jp/pid/946595 and https://dl.ndl.go.jp/pid/946594. OCR from the National Diet Library; expect misread characters. The Yasna, Visperad, Afrinagans, Gahs, Nyayis, Sirozas and Yashts; the Vendidad (law, not liturgy) is left out."
+start = '^ヤスナ$'
+drop = ['^[〇一二三四五六七八九十]+$', '^(ア[ヱエゴ]スタ)[經経][上下]$']
+replace = [['^ア[ヱエゴ]スタ[經経][上下]', '']]
+[[source.ndl]]
+pid = "946595"
+frames = [11, 166]
+end = 'ニヤーイシ終'
+[[source.ndl]]
+pid = "946594"
+frames = [120, 291]
+end = '(ア[ヱエゴ]スタ)?[經経]上終'
+
+[[source]]
+id = "ja-rigveda-takakusu"
+language = "ja"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "梨倶吠陀讃歌 (Rig Veda hymns, a selection, with a few from the Atharva Veda)"
+by = "高楠順次郎 Takakusu Junjirō (tr.), 印度古聖歌, 世界聖典全集"
+year = "1929"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/946617"
+notes = "OCR from the National Diet Library; expect misread characters."
+start = '^梨倶吠陀讚歌$'
+drop = ['^[〇一二三四五六七八九十]+$', '^印度古聖歌.*$', '^梨倶吠陀讚歌.*[〇一二三四五六七八九十]+$']
+[[source.ndl]]
+pid = "946617"
+frames = [12, 74]
+end = '梨倶吠陀讚歌終'
+
+[[source]]
+id = "ja-gita-takakusu"
+language = "ja"
+tradition = "Hinduism"
+branch = ""
+title = "聖婆伽梵神歌 (Bhagavad Gita)"
+by = "高楠順次郎 Takakusu Junjirō (tr.), 印度古聖歌, 世界聖典全集"
+year = "1929"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/946617"
+notes = "OCR from the National Diet Library; expect misread characters."
+start = '^第一アルジュナ王子悲觀品$'
+drop = ['^[〇一二三四五六七八九十]+$', '^聖婆伽梵神歌$', '^印度古聖歌.*$']
+[[source.ndl]]
+pid = "946617"
+frames = [120, 178]
+end = '聖婆伽梵神歌終'
+
+[[source]]
+id = "ja-kalpa-sutra-suzuki"
+language = "ja"
+tradition = "Jainism"
+branch = "Svetambara"
+title = "聖行經 (Kalpa Sūtra): 大雄の生涯 (the Life of Mahāvīra)"
+by = "鈴木重信 Suzuki Shigenobu (tr.), 耆那教聖典, 世界聖典全集"
+year = "1920"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/946593"
+notes = "OCR from the National Diet Library; expect misread characters."
+start = '^大雄の生涯$'
+drop = ['^[〇一二三四五六七八九十]+$']
+replace = [['耆那〓?聖典[〇一二三四五六七八九]*', '']]
+[[source.ndl]]
+pid = "946593"
+frames = [60, 84]
+end = '【?大雄の生涯終り'
+
+[[source]]
+id = "ja-book-of-the-dead-tanaka"
+language = "ja"
+tradition = "Ancient Egyptian religion"
+branch = ""
+title = "死者之書 (the Book of the Dead), with the Book of Breathings"
+by = "田中達 Tanaka Tatsu (tr., from Budge 1901), 世界聖典全集"
+year = "1920"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/946596"
+notes = "Two volumes: https://dl.ndl.go.jp/pid/946596 and https://dl.ndl.go.jp/pid/946597. OCR from the National Diet Library; expect misread characters. Text the OCR read off the plates is dropped, and so are most of Budge's descriptions of the vignettes (頭畫); the papyrus line numbers remain in places."
+drop_horizontal = true
+start = '^序歌$'
+drop = ['^[〇一二三四五六七八九十]+$', '^死者之書[上下]?[〇一二三四五六七八九十]*$', '^(死書下|書下|之書)$',
+        '(?s)頭[畫晝]((?!本文).){0,1200}(?=本文)']  # vignette descriptions, up to the text (本文)
+[[source.ndl]]
+pid = "946596"
+frames = [12, 204]
+end = '死者之書上終'
+[[source.ndl]]
+pid = "946597"
+frames = [8, 138]
+end = '死者之書下終'

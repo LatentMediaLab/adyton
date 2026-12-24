@@ -6,6 +6,8 @@
 
 Only the standard library. Each host gets a polite pause between requests, and
 Wikimedia's API is asked for whole page ranges at once rather than page by page.
+Sources with language = "ja" read Japanese Wikisource; Aozora Bunko and the
+National Diet Library's OCR full text are also supported.
 """
 from __future__ import annotations
 
@@ -26,6 +28,9 @@ RAW = ROOT / "corpus" / "raw"
 UA = "adyton-corpus/0.1 (educational research; python-urllib)"
 PAUSE = {  # seconds between requests to one host
     "en.wikisource.org": 5.0,
+    "ja.wikisource.org": 8.0,  # rate-limits sooner than English Wikisource
+    "www.aozora.gr.jp": 3.0,
+    "lab.ndl.go.jp": 3.0,
     "www.gutenberg.org": 2.0,
     "www.sefaria.org": 1.0,
     "suttacentral.net": 1.0,
@@ -64,38 +69,47 @@ def get(url: str, data: dict | None = None, tries: int = 6) -> bytes:
 
 # --- Wikisource -------------------------------------------------------------
 
-WS_API = "https://en.wikisource.org/w/api.php"
-
-
-def ws(params: dict, post: bool = False) -> dict:
+def ws(params: dict, post: bool = False, lang: str = "en") -> dict:
+    api = f"https://{lang}.wikisource.org/w/api.php"
     params = {**params, "format": "json", "formatversion": 2, "maxlag": 5}
     if post:
-        d = json.loads(get(WS_API, data=params))
+        d = json.loads(get(api, data=params))
     else:
-        d = json.loads(get(WS_API + "?" + urllib.parse.urlencode(params)))
+        d = json.loads(get(api + "?" + urllib.parse.urlencode(params)))
     if "error" in d:
         raise RuntimeError(f"wikisource: {d['error'].get('info')}")
     return d
 
 
-def ws_render(wikitext: str, title: str) -> str:
+class TooLarge(RuntimeError):
+    """The wiki left part of a render out: it hit MediaWiki's post-expand include size limit."""
+
+
+def checked(html: str, label: str) -> str:
+    # MediaWiki drops whatever is past the limit and leaves only this comment behind
+    if "post-expand include size too large" in html:
+        raise TooLarge(f"wikisource: {label}: too large to render in one request")
+    return html
+
+
+def ws_render(wikitext: str, title: str, lang: str = "en") -> str:
     """Render a wikitext snippet (e.g. a <pages> range) to HTML, server-side."""
     d = ws({"action": "parse", "text": wikitext, "title": title, "contentmodel": "wikitext",
-            "prop": "text", "disablelimitreport": 1, "disableeditsection": 1}, post=True)
-    return d["parse"]["text"]
+            "prop": "text", "disablelimitreport": 1, "disableeditsection": 1}, post=True, lang=lang)
+    return checked(d["parse"]["text"], title)
 
 
-def ws_page(title: str) -> str:
+def ws_page(title: str, lang: str = "en") -> str:
     d = ws({"action": "parse", "page": title, "prop": "text", "redirects": 1,
-            "disablelimitreport": 1, "disableeditsection": 1})
-    return d["parse"]["text"]
+            "disablelimitreport": 1, "disableeditsection": 1}, lang=lang)
+    return checked(d["parse"]["text"], title)
 
 
-def ws_allpages(prefix: str, namespace: int = 0) -> list[str]:
+def ws_allpages(prefix: str, namespace: int = 0, lang: str = "en") -> list[str]:
     titles, cont = [], {}
     while True:
         d = ws({"action": "query", "list": "allpages", "apprefix": prefix,
-                "apnamespace": namespace, "aplimit": 500, **cont})
+                "apnamespace": namespace, "aplimit": 500, **cont}, lang=lang)
         titles += [p["title"] for p in d["query"]["allpages"]]
         if "continue" not in d:
             return titles
@@ -106,8 +120,25 @@ def natural(s: str):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s)]
 
 
+def ws_batch(titles: list[str], lang: str) -> list[tuple[list[str], str]]:
+    """Several pages rendered in one request, each after an <h1> with its title.
+
+    A batch too large for the wiki to render whole is split in half and retried, so the
+    result is one or more (titles, html) pieces. A single page that is too large on its
+    own is fetched as a page instead of transcluded."""
+    if len(titles) == 1:
+        return [(titles, f"<h1>{titles[0]}</h1>\n" + ws_page(titles[0], lang))]
+    text = "\n\n".join(f"<h1>{t}</h1>\n{{{{:{t}}}}}" for t in titles)
+    try:
+        return [(titles, ws_render(text, titles[0], lang))]
+    except TooLarge:
+        half = len(titles) // 2
+        return ws_batch(titles[:half], lang) + ws_batch(titles[half:], lang)
+
+
 def fetch_wikisource(src: dict, out: Path) -> None:
     cfg = src["wikisource"]
+    lang = src.get("language", "en")
     n = 0
 
     def save(html: str, label: str) -> None:
@@ -116,8 +147,15 @@ def fetch_wikisource(src: dict, out: Path) -> None:
         (out / f"{n:04d}.html").write_text(f"<!-- {label} -->\n{html}", encoding="utf-8")
         print(f"    {n:04d} {label}", flush=True)
 
-    for title in cfg.get("pages", []):
-        save(ws_page(title), title)
+    pages = cfg.get("pages", [])
+    if cfg.get("batch_pages"):  # one request per batch; build.py splits them again
+        size = cfg["batch_pages"]
+        for i in range(0, len(pages), size):
+            for group, html in ws_batch(pages[i:i + size], lang):
+                save(html, f"{group[0]} … {group[-1]}" if len(group) > 1 else group[0])
+    else:
+        for title in pages:
+            save(f"<h1>{title}</h1>\n" + ws_page(title, lang), title)
 
     for scan in cfg.get("scans", []):
         index, first = scan["index"], scan["from"]
@@ -128,16 +166,15 @@ def fetch_wikisource(src: dict, out: Path) -> None:
         chunk = scan.get("chunk", 40)
         for a in range(first, last + 1, chunk):
             b = min(a + chunk - 1, last)
-            save(ws_render(f'<pages index="{index}" from={a} to={b} />', index), f"{index} {a}-{b}")
+            save(ws_render(f'<pages index="{index}" from={a} to={b} />', index, lang), f"{index} {a}-{b}")
 
     if "prefix" in cfg:
-        titles = [t for t in ws_allpages(cfg["prefix"]) if re.search(cfg.get("match", ""), t)]
+        titles = [t for t in ws_allpages(cfg["prefix"], lang=lang) if re.search(cfg.get("match", ""), t)]
         titles.sort(key=natural)
         batch = cfg.get("batch", 40)
         for i in range(0, len(titles), batch):
             group = titles[i:i + batch]
-            text = "\n\n".join(f"<h1>{t}</h1>\n{{{{:{t}}}}}" for t in group)
-            save(ws_render(text, group[0]), f"{group[0]} … {group[-1]}")
+            save(ws_batch(group, lang), f"{group[0]} … {group[-1]}")
 
 
 # --- other hosts ---------------------------------------------------------------
@@ -164,6 +201,21 @@ def fetch_suttacentral(src: dict, out: Path) -> None:
         (out / f"{uid}.json").write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
 
 
+def fetch_aozora(src: dict, out: Path) -> None:
+    """Aozora Bunko's ruby-annotated text, as the zip it is published in (Shift_JIS inside)."""
+    (out / "aozora.zip").write_bytes(get(src["aozora"]))
+
+
+def fetch_ndl(src: dict, out: Path) -> None:
+    """The National Diet Library's OCR full text of a digitised book, with line positions."""
+    for vol in src["ndl"]:
+        pid = vol["pid"]
+        body = get(f"https://lab.ndl.go.jp/dl/api/book/fulltext-json/{pid}")
+        if not json.loads(body).get("list"):
+            raise RuntimeError(f"ndl: no full text for {pid}")
+        (out / f"{pid}.json").write_bytes(body)
+
+
 def fetch_urls(src: dict, out: Path) -> None:
     for i, url in enumerate(src["urls"], 1):
         ext = Path(urllib.parse.urlparse(url).path).suffix or ".html"
@@ -175,6 +227,8 @@ FETCHERS = {
     "wikisource": fetch_wikisource,
     "sefaria": fetch_sefaria,
     "suttacentral": fetch_suttacentral,
+    "aozora": fetch_aozora,
+    "ndl": fetch_ndl,
     "urls": fetch_urls,
 }
 
