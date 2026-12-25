@@ -709,6 +709,34 @@ batch_pages = 7
 drop_sections = '訓読|脚注|関連項目|現代語訳|参考文献|読みくだし例|外部リンク'
 
 [[source]]
+id = "ja-sanjo-wasan"
+language = "ja"
+tradition = "Buddhism"
+branch = "Pure Land"
+title = "三帖和讃 (Shinran's hymns in three books): 浄土和讃, 高僧和讃, 正像末和讃, with the 帖外和讃"
+by = "親鸞 Shinran; text from 加藤智学 Katō Chigaku (ed.), 簡易真宗聖教"
+year = "1248–1258; ed. 1913"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/951715"
+notes = "Hymns in Japanese, sung in Jōdo Shinshū services after the Shōshinge (in ja-jodo-hymns-and-letters). OCR from the National Diet Library of a typeset edition that sets each verse as two lines without numbers; expect a few misread kanji. This edition has no Zenkōji hymns and no Jinen hōni passage, which only some editions include."
+start = '^彌陀の名號となへつ'
+end = '三八首和讃'                         # Shinran's lines on sutra passages, the kanbun set in among them
+drop = [
+  '第一篇親鸞聖人|^親鸞聖人$',                                         # running heads
+  '^(?:和讃|外讃|高僧讃|高僧和讃|正像末和讃|帖外讃|讃)?[一二三四五六七八九〇]{3}、?$',  # ... with page numbers
+  '^(?:和讃|外讃|高僧讃|高僧和讃|正像末和讃)$',
+  '^二一八(?=十方三世)',
+  # section titles, set at the head of the section's first verse
+  '讀阿彌陀佛偈和讃|^[三四]觀經意|^四彌陀經意|^五諸經意彌陀和讃|^六現世利益和讃|^七(?=勢至念佛圓通)',
+  '源空聖人御本地也高僧和讃|^龍樹菩薩$|^曇鸞和尙(?=本師曇鸞)|^四道綽禪師(?=本師道綽)',
+  '^五(?=大心海より)|^六(?=源信和尙ののたまはく)|^七源空聖人$',
+  '^-?正像末淨土和讃|^三皇太子聖德奉讃|^四愚禿悲歎述懷|(?:帖外|正像末)和讃$',
+]
+[[source.ndl]]
+pid = "951715"
+frames = [119, 138]
+
+[[source]]
 id = "ja-lotus-sutra-chapters"
 language = "ja"
 tradition = "Buddhism"
@@ -754,6 +782,84 @@ drop = ['^(原文|白文|天台宗・真言宗・日蓮宗|浄土真宗)$', '^�
 pages = ["普勸坐禪儀", "唯識三十頌", "四弘誓願", "回向文", "転読大般若経中唱文"]
 batch_pages = 5
 drop_sections = '読み|訓読|現代語訳|参考文献|原文出典'
+
+[[source]]
+id = "ja-shushogi"
+language = "ja"
+tradition = "Buddhism"
+branch = "Zen (Sōtō)"
+title = "修証義 (Shushōgi, the meaning of practice and verification)"
+by = "大内青巒 Ōuchi Seiran (comp., from Dōgen's 正法眼蔵) for the Sōtō school; text from 山田孝道 Yamada Kōdō (ed.), 禅宗曹洞聖典"
+year = "1890; ed. 1911"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/823234"
+notes = "Recited in Sōtō Zen services and at funerals: Dōgen's words, gathered into Japanese prose in five chapters. OCR from the National Diet Library. 38 misread words are corrected, each where the OCR of two other editions agrees against this one and makes sense of the text (三聚淨戒五五錢 → 三聚淨戒十重禁戒, 邪見の電信 → 邪見の黨侶): the first edition (曹洞宗務局, 1890, pid 823283), 在家曹洞宗聖典 (1913, pid 906534) and 禅門曹洞宗典 (1919, pid 961952). Glyph variants, okurigana and dakuten are left as they are."
+start = '生を明らめ死を明らむる'
+end = '修證義\s*回向類'
+replace = [
+  ['\n+', ''],                       # one paragraph per chapter: breaks inside them are the OCR's
+  ['第[一二三四五]?章(?:總序|懺悔滅罪|受戒入位|發願利生|行持報[恩思])', '\n\n'],
+  # misreads, corrected where the OCR of two other editions agree against this one (see notes);
+  # glyph variants (寳 寶, 稀 希), okurigana and dakuten are left as this edition's OCR has them
+  ['◎?修證義', ''],
+  ['淂槃', '涅槃'],
+  ['去りにし\s*の尋ねん', '去りにし。尋ねん'],
+  ['するに跡なし', 'するに蹤跡なし'],
+  ['邪見の電信', '邪見の黨侶'],
+  ['修善の者は陛る', '修善の者は陞る'],
+  ['三時あり。順現報受', '三時あり。一者順現報受'],
+  ['修習ずる', '修習する'],
+  ['墮つるな但', '墮つるなり。但'],
+  ['二つ無し二つ無し', '二つ無し三つ無し'],
+  ['虛く無業', '虛く惡業'],
+  ['無礙の都信', '無礙の淨信'],
+  ['自同く', '自佗同く'],
+  ['彌綸せられん', '彌綸せらん'],
+  ['冥助るなり', '冥助あるなり'],
+  ['三[法實](?=を供養|の名字|に歸依|戒)', '三寶'],
+  ['歸依し奉已に', '歸依し奉るなり。已に'],
+  ['攝衆生成', '攝衆生戒'],
+  ['不倫盜', '不偸盜'],
+  ['不邪姪', '不邪婬'],
+  ['淨戒五五錢', '淨戒十重禁戒'],
+  ['明らかに二切案生', '世尊明らかに一切衆生'],
+  ['和覺に方露れず', '知覺に方面露れず'],
+  ['一錢一章', '一錢一草'],
+  ['貯へで', '貯へて'],
+  ['言語するは發語', '言語するは愛語'],
+  ['不違な譬へば', '不違なり。譬へば'],
+  ['化を破ぶらん', '化を被ぶらん'],
+  ['(?<=なり。)是の如くの因緣', '今是の如くの因緣'],
+  ['國土し其れり。釋迦牟尼佛', '國土し來れり。見釋迦牟尼佛'],
+  ['夏れと', '莫れと'],
+  ['恩慈なり', '慈恩なり'],
+  ['恨むぺき', '恨むべき'],
+  ['愛すべし。からも敬ふ', '愛すべし。自からも敬ふ'],
+  ['行持現成諸佛', '行持現成し諸佛'],
+  ['釋迦卒尼佛', '釋迦牟尼佛'],
+  ['成る是れ卽心是佛', '成るなり。是れ卽心是佛'],
+  ['誰といふぞ審細', '誰といふぞと審細'],
+]
+[[source.ndl]]
+pid = "823234"
+frames = [326, 335]
+
+[[source]]
+id = "ja-zazen-wasan"
+language = "ja"
+tradition = "Buddhism"
+branch = "Zen (Rinzai)"
+title = "白隠禅師坐禅和讃 (Hakuin's Song in Praise of Zazen)"
+by = "白隠慧鶴 Hakuin Ekaku; text from 釈宗演 Shaku Sōen, 坐禅和讃講話"
+year = "18th c.; ed. 1912"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/822989"
+notes = "Chanted in Rinzai Zen services. OCR from the National Diet Library: Shaku Sōen prints the whole hymn before his lectures on it, which are left out. One misread is corrected where two other editions agree (新註白隠法語集 1911, pid 823165; 白隠禅師法語録 1922, pid 969427); their other differences are the editions' own spellings. 三味 (for 三昧) is left as all four read it."
+start = '衆生本來'
+replace = [['戯論を離れなり', '戯論を離れたり']]   # as two other editions read it (pid 823165, 969427)
+[[source.ndl]]
+pid = "822989"
+frames = [4, 5]
 
 [[source]]
 id = "ja-dhammapada-ogiwara"
