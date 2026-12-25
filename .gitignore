@@ -52,3 +52,4 @@ mix/
 
 # Pilot outputs (rebuilt by tools/pilot.py)
 pilot/out/
+pilot/translations.json

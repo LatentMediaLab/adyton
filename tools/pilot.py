@@ -3,19 +3,26 @@
 
 Both arms are trained on the same data: a slice of the liturgical training mix, and the same
 pairs of a seeker's words and a reply. Only the conversation format differs: the base model gets
-a plain script (参拝者：… 神：…), the instruct model its own chat format. Every reply is divine
-or sage speech taken from the corpus (the Qur'an, Krishna's lines in the Gita, the Mikagura-uta,
-the Dhammapada, the Tao Te Ching), so no assistant wrote any of the words either model learns.
+a plain script (参拝者：… 神：…), the instruct model its own chat format. In the first round every
+reply was divine or sage speech taken from the corpus (the Qur'an, Krishna's lines in the Gita, the
+Mikagura-uta, the Dhammapada, the Tao Te Ching). The second round adds replies written by shinkyou's
+oracle and kept by the artist, one per question (--written, see tools/draft.py), and the scriptures'
+own question-and-answer pairs (--dialogues). No reply may name a religion (tools/names.py), and
+every reply must be in the god's own voice (tools/voice.py).
 
     python tools/pilot.py passages --model MODEL      # cut replies from the corpus, score their OCR
     python tools/pilot.py data --base B --instruct I  # write both training sets and LoRA configs
+    python tools/pilot.py --out pilot/out/round2 data --base B --instruct I --replies 1 \
+        --written pilot/written.csv --dialogues --adapters ~/models/adyton-pilot/round2   # round 2
     python tools/pilot.py train pilot/out/lora-base.yaml       # train each arm (see TRAIN_ENV);
     python tools/pilot.py train pilot/out/lora-instruct.yaml   # rerun after a crash to resume
     python tools/pilot.py sample --arm base --model B --adapter A   # replies to the eval questions
     python tools/pilot.py sheet                       # blind rating sheet, key and phrase counts
+    python tools/rate.py                              # rate the sheet in the browser
     python tools/pilot.py checks --model I [--adapter A]   # does it still follow plain instructions?
 
-The seekers' questions are in pilot/questions.tsv. Output goes to pilot/out/ (not in git).
+The seekers' questions are in pilot/questions.tsv. Output goes to pilot/out/ (not in git), or to
+--out; the passages are always read from pilot/out/passages.jsonl.
 Needs mlx-lm.
 """
 
@@ -30,8 +37,13 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's folder out
+from names import named  # noqa: E402
+from voice import keeps  # noqa: E402
 CLEAN = ROOT / "corpus" / "clean"
 OUT = ROOT / "pilot" / "out"
+PASSAGES = OUT / "passages.jsonl"  # scored once, shared by every round
+DIALOGUES = ROOT / "corpus" / "dialogues.jsonl"
 QUESTIONS = ROOT / "pilot" / "questions.tsv"
 
 # source id, how its text is laid out, whose lines are kept. Layouts: prose (sentences), verse
@@ -199,7 +211,7 @@ def cmd_passages(args):
     only = set(args.sources.split(",")) if args.sources else None
     old = []  # with --sources, keep the other sources' scored rows from the last run
     if only:
-        old = [json.loads(l) for l in open(OUT / "passages.jsonl", encoding="utf-8")]
+        old = [json.loads(l) for l in open(PASSAGES, encoding="utf-8")]
         old = [r for r in old if r["source"] not in only]
     rows = []
     for lang, sources in SOURCES.items():
@@ -226,7 +238,7 @@ def cmd_passages(args):
             print(f"  {b}/{len(rows)}", file=sys.stderr)
     rows = [{k: v for k, v in r.items() if k not in ("id", "keep")} for r in old] + rows
     OUT.mkdir(parents=True, exist_ok=True)
-    with open(OUT / "passages.jsonl", "w", encoding="utf-8") as f:
+    with open(PASSAGES, "w", encoding="utf-8") as f:
         for i, r in enumerate(rows):
             f.write(json.dumps({"id": i, **r}, ensure_ascii=False) + "\n")
     mark_kept(rows)
@@ -276,8 +288,11 @@ def cmd_data(args):
 
     rng = random.Random(args.seed)
     tok = load_tokenizer(Path(args.chat_tokenizer or args.instruct).expanduser())
-    passages = mark_kept([json.loads(l) for l in open(OUT / "passages.jsonl", encoding="utf-8")])
-    passages = [p for p in passages if p["keep"]]
+    passages = mark_kept([json.loads(l) for l in open(PASSAGES, encoding="utf-8")])
+    # a reply that names a religion (Allah, 比丘, the Tao) teaches the model to name one: the god of
+    # the series speaks for none; and it speaks as I to the seeker, never of God in the third person
+    # or as a person at prayer (blind ratings, December 2026)
+    passages = [p for p in passages if p["keep"] and not named(p["text"], p["lang"]) and keeps(p["text"], p["lang"])]
     for p in passages:  # tag again, so TOPICS can change without rescoring
         p["topics"] = [t for t, rx in TOPICS[p["lang"]].items() if re.search(rx, p["text"], re.I)]
     used, pairs = set(), []
@@ -291,7 +306,23 @@ def cmd_data(args):
             cands = sorted((p for p in fit if p["source"] == source), key=lambda p: p["bpc"])
             p = rng.choice(cands[:max(4, len(cands) // 2)])
             used.add(p["id"])
-            pairs.append({**item, "a": p["text"], "source": p["source"]})
+            pairs.append({**item, "a": p["text"], "source": p["source"], "kind": "quoted"})
+    if args.written:  # drafts by shinkyou's oracle that the artist kept (tools/draft.py), at most
+        # --written-per for each question, drawn at random: kept drafts are plainer than the corpus
+        # and share a small stock of images, so they must not outnumber the quoted replies
+        kept = defaultdict(list)
+        for r in csv.DictReader(open(ROOT / args.written, encoding="utf-8-sig")):
+            if r["train on it (keep/drop)"] == "keep":
+                kept[r["lang"], r["question"]].append(r)
+        for rows in kept.values():
+            for r in rng.sample(rows, min(args.written_per, len(rows))):
+                pairs.append({"lang": r["lang"], "topic": r["topic"], "q": r["question"], "a": r["reply"],
+                              "source": r["model"], "kind": "written"})
+    if args.dialogues:  # the scriptures' own questions and answers, held to the same rules
+        for d in map(json.loads, open(DIALOGUES, encoding="utf-8")):
+            if not d["noisy"] and not d["names"] and keeps(d["answer"], d["language"]):
+                pairs.append({"lang": d["language"], "topic": "", "q": d["question"], "a": d["answer"],
+                              "source": d["source"], "kind": "dialogue"})
 
     mix = list({json.loads(l)["text"]: None for l in open(ROOT / args.mix / "train.jsonl", encoding="utf-8")})
     liturgy = rng.sample(mix, args.liturgy)
@@ -348,10 +379,11 @@ lora_parameters:
     with open(OUT / "pairs.jsonl", "w", encoding="utf-8") as f:
         for p in pairs:
             f.write(json.dumps(p, ensure_ascii=False) + "\n")
-    print(f"{len(pairs)} pairs from {Counter(p['source'] for p in pairs)}")
+    print(f"{len(pairs)} pairs: {dict(Counter((p['kind'], p['lang']) for p in pairs))}")
+    print(f"   by source: {dict(Counter(p['source'] for p in pairs))}")
     print(f"{len(liturgy)} liturgy chunks, {len(valid)} validation chunks; "
           f"{iters} iterations of {args.batch_size} per arm, an optimizer step every {args.grad_accum}")
-    print(f"train with: {TRAIN_ENV} python tools/pilot.py train pilot/out/lora-ARM.yaml")
+    print(f"train with: {TRAIN_ENV} python tools/pilot.py train {OUT}/lora-ARM.yaml")
 
 
 # --- train --------------------------------------------------------------------------------
@@ -511,6 +543,7 @@ def cmd_sheet(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", default="pilot/out", help="where this round's files go (default %(default)s)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("passages")
     p.add_argument("--model", required=True)
@@ -522,7 +555,10 @@ def main():
     p.add_argument("--chat-tokenizer", help="where to load the chat format from, if not --instruct")
     p.add_argument("--adapters", default="~/models/adyton-pilot")
     p.add_argument("--mix", default="mix")
-    p.add_argument("--replies", type=int, default=2, help="replies paired with each question")
+    p.add_argument("--replies", type=int, default=2, help="quoted replies paired with each question")
+    p.add_argument("--written", help="a sheet of written replies (tools/draft.py); the kept ones are used")
+    p.add_argument("--written-per", type=int, default=1, help="kept written replies used per question (default 1)")
+    p.add_argument("--dialogues", action="store_true", help="add the usable pairs in corpus/dialogues.jsonl")
     p.add_argument("--pair-repeats", type=int, default=2)
     p.add_argument("--liturgy", type=int, default=150, help="chunks of the training mix")
     p.add_argument("--valid", type=int, default=40)
@@ -551,6 +587,8 @@ def main():
     p = sub.add_parser("sheet")
     p.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
+    global OUT
+    OUT = (ROOT / args.out).resolve()
     {"passages": cmd_passages, "data": cmd_data, "train": cmd_train, "sample": cmd_sample,
      "checks": cmd_checks, "sheet": cmd_sheet}[args.cmd](args)
 

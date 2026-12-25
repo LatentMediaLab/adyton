@@ -1,0 +1,67 @@
+# Words that tie a reply to one religion: names of gods, prophets, founders and saints; religions
+# and their scriptures; roles, places and terms that belong to one tradition.
+#
+# The god of the series speaks for no religion in particular, so a training reply (a god's answer
+# to a seeker) should contain none of these. tools/names.py finds them; the training data and the
+# dialogue pairs use it to leave such replies out. The liturgy itself keeps every name: it is what
+# the model learns the voice from.
+#
+# Generic words for the divine (God, Lord, 神, 主, 天) are not here: they do not name a religion.
+# English entries match whole words, ignoring case unless the entry has a capital after its first
+# letter (LORD); Japanese entries match anywhere. Edit freely.
+
+[en]
+gods = [
+  "Allah", "Jehovah", "Yahweh", "LORD", "Jesus", "Christ", "Krishna", "Vishnu", "Shiva", "Siva", "Brahma",
+  "Indra", "Agni", "Varuna", "Mitra", "Mithra", "Soma", "Savitar", "Rudra", "Ahura", "Mazda", "Ormazd",
+  "Haoma", "Verethraghna", "Anahita", "Osiris", "Isis", "Horus", "Anubis", "Thoth", "Amen-Ra", "Zeus",
+  "Apollo", "Athena", "Hermes", "Demeter", "Dionysus", "Aphrodite", "Amaterasu", "Izanagi", "Izanami",
+  "Susanowo", "Waheguru", "Kwan-shi-yin", "Kannon", "Amida", "Amitabha",
+]
+people = [
+  "Muhammad", "Mohammed", "Moses", "Abraham", "Noah", "David", "Solomon", "Mary", "Zachariah", "Elijah",
+  "Buddha", "Gautama", "Tathagata", "Bodhisattva", "Subhuti", "Arjuna", "Kesava", "Pritha", "Kunti",
+  "Bharata", "Nanak", "Mahavira", "Zarathushtra", "Zoroaster", "Spitama", "Laozi", "Lao-tzu", "Confucius",
+  "Nachiketas", "Yama", "Shinran",
+]
+religions = [
+  "Islam", "Muslim", "Muslims", "Christian", "Christians", "Christianity", "Hindu", "Hindus", "Hinduism",
+  "Buddhist", "Buddhists", "Buddhism", "Jew", "Jews", "Jewish", "Judaism", "Sikh", "Sikhs", "Sikhism",
+  "Jain", "Jains", "Jainism", "Shinto", "Zoroastrian", "Taoism", "Taoist", "Confucian", "Tao",
+]
+scriptures = [
+  "Koran", "Quran", "Qur'an", "Veda", "Vedas", "Vedic", "Upanishad", "Upanishads", "Gita", "Torah",
+  "Gospel", "Bible", "Psalter", "Sutra", "Sutras", "Avesta", "Gathas", "Shastras", "Granth",
+]
+roles = [
+  "Brahmin", "Brahmins", "Brahmana", "bhikkhu", "bhikkhus", "Sangha", "Levite", "Levites", "rabbi", "imam",
+  "Messiah", "apostle", "apostles",
+]
+places = ["Israel", "Zion", "Jerusalem", "Mecca", "Sinai", "Kurukshetra", "Shravasti", "Benares"]
+terms = [
+  "Brahman", "Brahmic", "Dharma", "Dhamma", "Nirvana", "Nibbana", "Yog", "Yoga", "Sabbath", "Ramadan",
+  "Baresman", "Amrit", "Om", "Aum",
+]
+
+[ja]
+gods = [
+  "アッラー", "アラー", "ヱホバ", "エホバ", "ヤハウェ", "ヤハ", "イエス", "キリスト", "基督", "ハリストス",
+  "クリシュナ", "ヸシュヌ", "ヴィシュヌ", "ウィシュヌ", "シヴァ", "梵天", "ブラフマ", "インドラ", "因陀羅", "アグニ",
+  "ヴァルナ", "ワルナ", "ミトラ", "アフラ", "マズダ", "ハオマ", "オシリス", "イシス", "ホルス", "アヌビス",
+  "天照", "伊邪那岐", "伊邪那美", "素戔嗚", "天理王", "親神", "阿彌陀", "阿弥陀", "觀音", "観音", "觀世音",
+  "婆伽梵", "閻魔", "夜摩",
+]
+people = [
+  "マホメット", "モハメッド", "ムハンマド", "モーゼ", "モーセ", "アブラハム", "ノア", "ダビデ", "マリア", "ザカリア",
+  "佛陀", "仏陀", "如來", "如来", "釋迦", "釈迦", "世尊", "菩薩", "羅漢", "アルジュナ", "プリター", "パーンドゥ",
+  "クンティー", "バラタ", "パラタ", "クル族", "ナーナク", "ザラツシトラ", "スピタマ", "スピターマ", "スビタマ",
+  "ゾロアスター", "老子", "孔子", "親鸞", "法然",
+]
+religions = [
+  "佛教", "仏教", "佛法", "仏法", "回教", "イスラム", "基督教", "キリスト教", "耶蘇", "神道", "天理教", "道教",
+  "儒教", "婆羅門教", "拜火教", "ユダヤ", "猶太",
+]
+scriptures = ["コーラン", "クルアーン", "吠陀", "ヴェーダ", "聖書", "福音", "經典", "経典", "佛典", "仏典"]
+roles = ["比丘", "沙門", "婆羅門", "僧伽", "使徒", "預言者", "司祭", "神父", "牧師", "祭司", "神主", "和尚", "ラビ"]
+places = ["イスラエル", "エルサレム", "シオン", "メッカ", "高天原", "やまと", "ぢば"]
+terms = ["涅槃", "般若", "念佛", "念仏", "南無", "阿耨多羅", "梵行", "梵"]

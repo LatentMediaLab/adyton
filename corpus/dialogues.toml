@@ -1,0 +1,615 @@
+# Hand-picked question-and-answer pairs, for tools/dialogues.py.
+#
+# These are the exchanges a rule cannot find: a prophet's prayer and God's reply in the Qur'an,
+# a psalm that asks and answers itself, a riddle in the Tao Te Ching. Each question and answer is
+# quoted exactly from the clean text in corpus/clean/ (line breaks and spaces may differ), and
+# dialogues.py stops if a quote is not found there. Leave out a speaker's tag ("He said:") and the
+# quotation marks around a speech; never reword. Set noisy = true where the OCR is visibly wrong.
+#
+# Fields: source (id in sources.toml), ref, asker, answerer, question, answer, noisy (optional)
+
+# ---------------------------------------------------------------- Qur'an (Pickthall)
+# Prophets' prayers and the replies, mostly God's. The "they ask thee … Say:" verses are found by rule.
+
+[[pair]]
+source = "quran-pickthall"
+ref = "2:126"
+asker = "Abraham"
+answerer = "God"
+question = "My Lord! Make this a region of security and bestow upon its people fruits, such of them as believe in Allah and the Last Day"
+answer = "As for him who disbelieveth, I shall leave him in contentment for a while, then I shall compel him to the doom of Fire - a hapless journey's end!"
+
+[[pair]]
+source = "quran-pickthall"
+ref = "2:186"
+asker = "God's servants (a reported question)"
+answerer = "God"
+question = "And when My servants question thee concerning Me"
+answer = "then surely I am nigh. I answer the prayer of the suppliant when he crieth unto Me. So let them hear My call and let them trust in Me, in order that they may be led aright."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "2:260"
+asker = "Abraham"
+answerer = "God"
+question = "My Lord! Show me how Thou givest life to the dead"
+answer = "Dost thou not believe?"
+
+[[pair]]
+source = "quran-pickthall"
+ref = "2:260"
+asker = "Abraham"
+answerer = "God"
+question = "Yea, but (I ask) in order that my heart may be at ease."
+answer = "Take four of the birds and cause them to incline unto thee, then place a part of them on each hill, then call them, they will come to thee in haste, and know that Allah is Mighty, Wise."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "3:40"
+asker = "Zachariah"
+answerer = "the angel"
+question = "My Lord! How can I have a son when age hath overtaken me already and my wife is barren?"
+answer = "So (it will be). Allah doeth what He will."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "3:47"
+asker = "Mary"
+answerer = "the angel"
+question = "My Lord! How can I have a child when no mortal hath touched me?"
+answer = "So (it will be). Allah createth what He will. If He decreeth a thing, He saith unto it only: Be! and it is."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "5:25-26"
+asker = "Moses"
+answerer = "God"
+question = "My Lord! I have control of none but myself and my brother, so distinguish between us and the wrong-doing folk."
+answer = "For this the land will surely be forbidden them for forty years that they will wander in the earth, bewildered. So grieve not over the wrongdoing folk."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "7:143"
+asker = "Moses"
+answerer = "God"
+question = "My Lord! Show me (Thy Self), that I may gaze upon Thee."
+answer = "Thou wilt not see Me, but gaze upon the mountain! If it stand still in its place, then thou wilt see Me."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "7:155-156"
+asker = "Moses"
+answerer = "God"
+question = "Thou art our Protecting Friend, therefore forgive us and have mercy on us, Thou, the Best of all who show forgiveness. And ordain for us in this world that which is good, and in the Hereafter (that which is good), Lo! We have turned unto Thee."
+answer = "I smite with My punishment whom I will, and My mercy embraceth all things, therefore I shall ordain it for those who ward off (evil) and pay the poor-due, and those who believe Our revelations;"
+
+[[pair]]
+source = "quran-pickthall"
+ref = "11:45-46"
+asker = "Noah"
+answerer = "God"
+question = "My Lord! Lo! my son is of my household! Surely Thy promise is the truth and Thou are the Most Just of Judges."
+answer = "O Noah! Lo! he is not of thy household; lo! he is of evil conduct, so ask not of Me that whereof thou hast no knowledge. I admonish thee lest thou be among the ignorant."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "11:47-48"
+asker = "Noah"
+answerer = "God"
+question = "My Lord! Lo! in Thee do I seek refuge (from the sin) that I should ask of Thee that whereof I have no knowledge. Unless Thou forgive me and have mercy on me I shall be among the lost."
+answer = "O Noah! Go thou down (from the mountain) with peace from Us and blessings upon thee and some nations (that will spring) from those with thee."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "15:36-37"
+asker = "Iblis"
+answerer = "God"
+question = "My Lord! Reprieve me till the day when they are raised."
+answer = "Then lo! thou art of those reprieved"
+
+[[pair]]
+source = "quran-pickthall"
+ref = "19:8-9"
+asker = "Zachariah"
+answerer = "God"
+question = "My Lord! How can I have a son when my wife is barren and I have reached infirm old age?"
+answer = "So (it will be). Thy Lord saith: It is easy for Me, even as I created thee before, when thou wast naught."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "19:10"
+asker = "Zachariah"
+answerer = "God"
+question = "My Lord! Appoint for me some token."
+answer = "Thy token is that thou, with no bodily defect, shalt not speak unto mankind three nights."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "20:25-28, 36"
+asker = "Moses"
+answerer = "God"
+question = "My Lord! relieve my mind And ease my task for me; And loose a knot from my tongue, That they may understand my saying."
+answer = "Thou art granted thy request, O Moses."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "20:125-126"
+asker = "one raised blind on the Day of Resurrection"
+answerer = "God"
+question = "My Lord! Wherefor hast Thou gathered me (hither) blind, when I was wont to see?"
+answer = "So (it must be). Our revelations came unto thee but thou didst forget them. In like manner thou art forgotten this Day."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "21:89-90"
+asker = "Zachariah"
+answerer = "God"
+question = "My Lord! Leave me not childless, though Thou art the Best of inheritors."
+answer = "Then We heard his prayer, and bestowed upon him John, and adjusted his wife (to bear a child) for him."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "23:39-40"
+asker = "a messenger"
+answerer = "God"
+question = "My Lord! Help me because they deny me."
+answer = "In a little while they surely will become repentant."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "26:12-15"
+asker = "Moses"
+answerer = "God"
+question = "My Lord! Lo! I fear that they will deny me, And I shall be embarrassed, and my tongue will not speak plainly, therefor send for Aaron (to help me). And they have a crime against me, so I fear that they will kill me."
+answer = "Nay, verily. So go ye twain with Our tokens. Lo! We shall be with you, Hearing."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "28:16"
+asker = "Moses"
+answerer = "God"
+question = "My Lord! Lo! I have wronged my soul, so forgive me."
+answer = "Then He forgave him. Lo! He is the Forgiving, the Merciful."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "28:33-35"
+asker = "Moses"
+answerer = "God"
+question = "My Lord! Lo! I killed a man among them and I fear that they will kill me. My brother Aaron is more eloquent than me in speech. Therefor send him with me as a helper to confirm me. Lo! I fear that they will give the lie to me."
+answer = "We will strengthen thine arm with thy brother, and We will give unto you both power so that they cannot reach you for Our portents. Ye twain, and those who follow you, will be the winners."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "37:100-101"
+asker = "Abraham"
+answerer = "God"
+question = "My Lord! Vouchsafe me of the righteous."
+answer = "So We gave him tidings of a gentle son."
+
+[[pair]]
+source = "quran-pickthall"
+ref = "63:10-11"
+asker = "one whom death has come to"
+answerer = "God"
+question = "My Lord! If only thou wouldst reprieve me for a little while, then I would give alms and be among the righteous."
+answer = "But Allah reprieveth no soul when its term cometh, and Allah is Informed of what ye do."
+
+# ---------------------------------------------------------------- Psalms (JPS 1917)
+# Psalms that ask a question and answer it, or ask God and hear the answer in the next verse.
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "8:5-6"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "What is man, that Thou art mindful of him? And the son of man, that Thou thinkest of him?"
+answer = "Yet Thou hast made him but little lower than the angels, And hast crowned him with glory and honour."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "15:1-2"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "LORD, who shall sojourn in Thy tabernacle? Who shall dwell upon Thy holy mountain?"
+answer = "He that walketh uprightly, and worketh righteousness, And speaketh truth in his heart;"
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "24:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "Who shall ascend into the mountain of the LORD? And who shall stand in His holy place?"
+answer = "He that hath clean hands, and a pure heart; Who hath not taken My name in vain, and hath not sworn deceitfully."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "24:8"
+asker = "the gates"
+answerer = "the procession"
+question = "Who is the King of glory?"
+answer = "The LORD strong and mighty, The LORD mighty in battle."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "25:12"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "What man is he that feareth the LORD?"
+answer = "Him will He instruct in the way that He should choose."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "34:13-15"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "Who is the man that desireth life, and loveth days, That he may see good therein?"
+answer = "Keep thy tongue from evil, And thy lips from speaking guile. Depart from evil, and do good; Seek peace, and pursue it."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "42:6"
+asker = "the psalmist, to his soul"
+answerer = "the psalmist"
+question = "Why art thou cast down, O my soul? And why moanest thou within me?"
+answer = "Hope thou in God; for I shall yet praise Him for the salvation of His countenance."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "115:2-3"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "Wherefore should the nations say: 'Where is now their God?'"
+answer = "But our God is in the heavens; Whatsoever pleased Him He hath done."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "119:9"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "Wherewithal shall a young man keep his way pure?"
+answer = "By taking heed thereto according to Thy word."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "121:1-2"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "I will lift up mine eyes unto the mountains: From whence shall my help come?"
+answer = "My help cometh from the LORD, Who made heaven and earth."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "130:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "If Thou, LORD, shouldest mark iniquities, O Lord, who could stand?"
+answer = "For with Thee there is forgiveness, that Thou mayest be feared."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "139:7-8"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "Whither shall I go from Thy spirit? Or whither shall I flee from Thy presence?"
+answer = "If I ascend up into heaven, Thou art there; If I make my bed in the nether-world, behold, Thou art there."
+
+[[pair]]
+source = "psalms-jps-1917"
+ref = "144:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "LORD, what is man, that Thou takest knowledge of him? Or the son of man, that Thou makest account of him?"
+answer = "Man is like unto a breath; His days are as a shadow that passeth away."
+
+# ---------------------------------------------------------------- Dhammapada, Tao Te Ching, Upanishads
+
+[[pair]]
+source = "dhammapada-sujato"
+ref = "44-45"
+asker = "the Buddha"
+answerer = "the Buddha"
+question = "Who bestirs this earth, and the Yama realm with its gods? Who sets out the well-taught word of truth, as an expert a flower?"
+answer = "A trainee bestirs this earth, and the Yama realm with its gods. A trainee sets out the well-taught word of truth, as an expert a flower."
+
+[[pair]]
+source = "dhammapada-sujato"
+ref = "264-265"
+asker = "the Buddha"
+answerer = "the Buddha"
+question = "A liar and breaker of vows is no ascetic just because they shave their head. How on earth can one be an ascetic who’s full of desire and greed?"
+answer = "One who stops all wicked deeds, great and small, because of stopping wicked deeds is said to be an ascetic."
+
+[[pair]]
+source = "tao-te-ching-legge"
+ref = "15"
+asker = "Laozi"
+answerer = "Laozi"
+question = "Who can (make) the muddy water (clear)?"
+answer = "Let it be still, and it will gradually become clear."
+
+[[pair]]
+source = "tao-te-ching-legge"
+ref = "15"
+asker = "Laozi"
+answerer = "Laozi"
+question = "Who can secure the condition of rest?"
+answer = "Let movement go on, and the condition of rest will gradually arise."
+
+[[pair]]
+source = "tao-te-ching-legge"
+ref = "77"
+asker = "Laozi"
+answerer = "Laozi"
+question = "Who can take his own superabundance and therewith serve all under heaven?"
+answer = "Only he who is in possession of the Tao!"
+
+[[pair]]
+source = "upanishads-paramananda"
+ref = "Kena Upanishad 1.1-2"
+asker = "the disciple"
+answerer = "the teacher"
+question = "By whom commanded and directed does the mind go towards its objects? Commanded by whom does the life-force, the first (cause), move? At whose will do men utter speech? What power directs the eye and the ear?"
+answer = "It is the ear of the ear, the mind of the mind, the speech of the speech, the life of the life, the eye of the eye."
+
+[[pair]]
+source = "upanishads-paramananda"
+ref = "Katha Upanishad 5.14-15"
+asker = "the seeker"
+answerer = "Yama (Death)"
+question = "How am I to know It? Does It shine (by Its own light) or does It shine (by reflected light)?"
+answer = "The sun does not shine there, nor the moon, nor the stars; nor do these lightnings shine there, much less this fire. When He shines, everything shines after Him; by His light all is lighted."
+
+# ---------------------------------------------------------------- Mangala Sutta, Japji, Rehras
+
+[[pair]]
+source = "pali-chanting-sujato"
+ref = "Mangala Sutta"
+asker = "a deity"
+answerer = "the Buddha"
+question = "Many gods and humans have thought about blessings desiring well-being: declare the highest blessing."
+answer = "Not to fraternize with fools, but to fraternize with the wise, and honoring those worthy of honor: this is the highest blessing."
+
+[[pair]]
+source = "nitnem-macauliffe"
+ref = "Japji 1"
+asker = "Guru Nanak"
+answerer = "Guru Nanak"
+question = "How shall man become true before God ? How shall the veil of falsehood be rent ?"
+answer = "By walking, O Nanak, according to the will of the Commander as preordained."
+
+[[pair]]
+source = "nitnem-macauliffe"
+ref = "Japji 4"
+asker = "Guru Nanak"
+answerer = "Guru Nanak"
+question = "Then what can we offer Him whereby His court may be seen ? What words shall we utter with our lips, on hearing which He may love us ?"
+answer = "At the ambrosial hour of morning meditate on the true Name and God's greatness."
+
+[[pair]]
+source = "nitnem-macauliffe"
+ref = "Rehras"
+asker = "the Guru, to his soul"
+answerer = "the Guru"
+question = "O my soul, why proposest thou exertion when God Himself is engaged in effort for thee?"
+answer = "He even putteth their food before the insects which He created in rocks and stones."
+
+# ---------------------------------------------------------------- 回教（坂本健一訳）
+
+[[pair]]
+source = "ja-quran-sakamoto"
+ref = "2:217"
+asker = "they (a reported question)"
+answerer = "God, through the Prophet"
+question = "渠等は神聖の月に戰ふに就きて爾曹に問はん。"
+answer = "戰には悲しき罪ありと雖も、神の道を妨げ神を信ぜず靈廟より人を排し、神の民を逐ふ等は神の眼には更に悲し、(偶像崇拜の)誘惑は(神聖の月に)人を殺すよりも更に悲し"
+
+[[pair]]
+source = "ja-quran-sakamoto"
+ref = "3:40"
+asker = "Zachariah"
+answerer = "the angel"
+question = "上帝、われ年既に老ひわが妻は石女なるに如何にしてわれ一子を得べき"
+answer = "さなり、神は其思ふまゝに行ふ"
+
+[[pair]]
+source = "ja-quran-sakamoto"
+ref = "3:47"
+asker = "Mary"
+answerer = "the angel"
+question = "上帝よ、男子われに觸れざるにわれ如何にして子を擧ぐべき"
+answer = "神はその欲する者を創る、神は一事物を宣れば、唯「在れ」といへば則其處に在り。"
+
+[[pair]]
+source = "ja-quran-sakamoto"
+ref = "7:187"
+asker = "they (a reported question)"
+answerer = "God, through the Prophet"
+question = "渠等は爾曹よくそを知るかを問ふべし。"
+answer = "その知識は唯神にのみ在り、人は殆んど皆そを知らず"
+
+[[pair]]
+source = "ja-quran-sakamoto"
+ref = "8:1"
+asker = "they (a reported question)"
+answerer = "God, through the Prophet"
+question = "渠等掠略品に就きて爾に問ふべし。"
+answer = "掠略品(の分配)は神と使徒とに(屬す)。"
+
+[[pair]]
+source = "ja-quran-sakamoto"
+ref = "10:53"
+asker = "they (a reported question)"
+answerer = "God, through the Prophet"
+question = "渠等はこの眞たるかを爾に問はんとすべし。"
+answer = "然り、わが上帝をかけて、そは確に眞なり、爾曹(そを遁る可く神の力を)弱むる能はじ"
+
+[[pair]]
+source = "ja-quran-sakamoto"
+ref = "17:85"
+asker = "they (a reported question)"
+answerer = "God, through the Prophet"
+question = "渠等は心魂に就きて爾に問ふべし。"
+answer = "心魂はわが神の命によりて來る、それに就きて知る所少し"
+
+# ---------------------------------------------------------------- 詩篇（明治元訳）
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "15:1-2"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "ヱホバよなんぢの帷幄のうちにやどらん者はたれぞ なんぢの聖山にすまはんものは誰ぞ"
+answer = "直くあゆみ義をおこなひ そのこころに眞實をいふものぞその人なる"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "24:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "ヱホバの山にのぼるべきものは誰ぞ その聖所にたつべき者はたれぞ"
+answer = "手きよく心いさぎよき者そのたましひ虚きことを仰ぎのぞまず偽りの誓をせざるものぞ その人なる"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "24:8"
+asker = "the gates"
+answerer = "the procession"
+question = "えいくわうの王はたれなるか"
+answer = "ちからをもちたまふ猛きヱホバなり 戦闘にたけきヱホバなり"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "34:12-13"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "福祉をみんがために生命をしたひ存へんことをこのむ者はたれぞや"
+answer = "なんぢの舌をおさへて惡につかしめず なんぢの口唇をおさへて虚偽をいはざらしめよ"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "42:5"
+asker = "the psalmist, to his soul"
+answerer = "the psalmist"
+question = "ああわが霊魂よ なんぢ何ぞうなたるるや なんぞわが衷におもひみだるるや"
+answer = "なんぢ神をまちのぞめ われに聖顔のたすけありて我なほわが神をほめたたふべければなり"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "115:2-3"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "もろもろの國人はいかなればいふ 今かれらの神はいづくにありやと"
+answer = "然どわれらの神は天にいます 神はみこころのままにすべての事をおこなひ給へり"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "121:1-2"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "われ山にむかひて目をあぐ わが扶助はいづこよりきたるや"
+answer = "わがたすけは天地をつくりたまへるヱホバよりきたる"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "130:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "ヤハよ主よなんぢ若もろもろの不義に目をとめたまはば誰たれかよく立ことをえんや"
+answer = "されどなんぢに赦あれば人におそれかしこまれ給ふべし"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "139:7-8"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "我いづこにゆきてなんぢの聖霊をはなれんや われいづこに往てなんぢの前をのがれんや"
+answer = "われ天にのぼるとも汝かしこにいまし われわが榻を陰府にまうくるとも 観よなんぢ彼處にいます"
+
+[[pair]]
+source = "ja-meiji-psalms"
+ref = "144:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "ヱホバよ人はいかなる者なれば之をしり 人の子はいかなる者なれば之をみこころに記たまふや"
+answer = "人は氣息にことならず その存らふる日はすぎゆく影にひとし"
+
+# ---------------------------------------------------------------- 聖詠経（正教会訳、七十人訳の番号）
+
+[[pair]]
+source = "ja-orthodox-psalter"
+ref = "14:1-2"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "主よ、孰か爾の住所に居るを得る、孰か爾の聖山に在るを得る。"
+answer = "玷なきを行ひ、義を爲し、其心に真実を言ふ者、"
+
+[[pair]]
+source = "ja-orthodox-psalter"
+ref = "23:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "孰か能く主の山に陟る、孰か能く其聖所に立つ。"
+answer = "唯罪なき手、潔き心ある者、曾て己の霊を以て虚しく矢はず、己の隣に僞の誓をなさざりし者なり、"
+
+[[pair]]
+source = "ja-orthodox-psalter"
+ref = "23:8"
+asker = "the gates"
+answerer = "the procession"
+question = "此の光榮の王は誰たる、"
+answer = "勇毅能力の主、戦に能力ある主是なり。"
+
+[[pair]]
+source = "ja-orthodox-psalter"
+ref = "41:5"
+asker = "the psalmist, to his soul"
+answerer = "the psalmist"
+question = "我が霊よ、爾何ぞ悶え、何ぞ擾るる、"
+answer = "神を恃め、蓋我仍彼我が救主我が神を讃栄せん。"
+
+[[pair]]
+source = "ja-orthodox-psalter"
+ref = "129:3-4"
+asker = "the psalmist"
+answerer = "the psalmist"
+question = "主よ、若し爾不法を糺さば、孰か能く立たん。"
+answer = "然れども爾に赦あり、人の爾の前に敬まん爲なり。"
+
+# ---------------------------------------------------------------- 法句經（荻原雲來訳）
+
+[[pair]]
+source = "ja-dhammapada-ogiwara"
+ref = "44-45"
+asker = "the Buddha"
+answerer = "the Buddha"
+question = "誰か此の地を征服す、（誰か）又此の閻魔界と天界とを征服す、誰か善説の寂靜への道を摘むこと猶ほ賢き人の華を（摘むが）如くする。"
+answer = "佛教を學ぶ人は（此の）地を征服す、又此の閻魔界と天界とを（征服す）、佛教を學ぶ人は善説の寂靜への道を摘むこと猶ほ賢き人の華を（摘むが）如くす。"
+
+[[pair]]
+source = "ja-dhammapada-ogiwara"
+ref = "143-144"
+asker = "the Buddha"
+answerer = "the Buddha"
+question = "誰か世間に於て慚を以て己を制するものぞ、非難の起るを知つて此を避くること良馬の鞭に於けるが如く、"
+answer = "鞭を加へられたる良馬の如く汝等應に努力せよ。"
+
+[[pair]]
+source = "ja-dhammapada-ogiwara"
+ref = "264-265"
+asker = "the Buddha"
+answerer = "the Buddha"
+question = "頭を剃ると雖も無戒にして妄語すれば沙門に非ず、欲貪を具ふるもの如何ぞ沙門ならん。"
+answer = "人若し細一切の罪過を止むれば、罪過の止息せるがため沙門と謂はる。"
+noisy = true  # 細一切: a character lost (細大一切, "small and great")
+
+# ---------------------------------------------------------------- アヴェスタ（木村鷹太郎訳）
+# Yasna 29: the Amesha Spentas ask, Ahura Mazda answers. The 問うて曰く / 答へて曰く turns are found by rule.
+
+[[pair]]
+source = "ja-avesta-kimura"
+ref = "Yasna 29"
+asker = "the Amesha Spentas"
+answerer = "Ahura Mazda"
+question = "然りと雖、爾が善の心を賦與へ、以つて其を口の言語に由りて人間に與へ得る所の者は何人ぞや。"
+answer = "善く我等の陳ぶる所に聽きし者は、此に唯此一人、ザラツシトラ=スピタマなる者を我發見せり。"
