@@ -12,6 +12,10 @@ long OCR translations are over half of the Japanese. This draws a training set f
     (--source-alpha, default 0.5), so one long text does not stand for the whole tradition;
   - no text is repeated more than --cap times (default 5), so that small traditions are learnt
     rather than memorised. What a capped tradition cannot take goes to the others;
+  - --max-share TRADITION=FRACTION caps a tradition's share of its language's training tokens,
+    for a tradition that one very long text makes larger than the rest. What it cannot take goes
+    to the others, as with --cap. By default Tenrikyo, nine tenths of it the Osashizu, is held
+    to 11% of the Japanese, about the Qur'an's share (Tenrikyo=1 lifts the cap);
   - every training example begins with a tag line naming its tradition in the example's
     language, 【神道】 or 【Shinto】, except a fraction (--untagged, default 0.1) left bare, so the
     model also learns an unlabelled, blended voice. Tag a prompt the same way to steer it;
@@ -26,6 +30,7 @@ Output, for mlx-lm (`mlx_lm.lora --train --data mix ...`):
     python tools/mix.py                      # the default mix
     python tools/mix.py --dry-run            # print the allocation, write nothing
     python tools/mix.py --alpha 0 --cap 20 --out mix-equal
+    python tools/mix.py --max-share Tenrikyo=1 --dry-run   # Tenrikyo uncapped
 
 Token counts are estimated at 1.37 tokens per English word and 0.83 per Japanese character
 (the average over the candidate base models). Pass --tokenizer with the chosen model's
@@ -50,6 +55,10 @@ ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "corpus"
 
 TOKENS_PER = {"en": 1.37, "ja": 0.83}  # per English word, per Japanese character
+
+# the Osashizu alone would make Tenrikyo the largest Japanese tradition in training (15%): one
+# religion's voice, in colloquial Meiji Yamato dialect. Held to about the Qur'an's share.
+MAX_SHARE = ["Tenrikyo=0.11"]
 
 TRADITION_JA = {
     "Ainu religion": "アイヌの信仰",
@@ -175,6 +184,9 @@ def main() -> None:
     ap.add_argument("--cap", type=float, default=5.0, help="most times any text is repeated")
     ap.add_argument("--untagged", type=float, default=0.1, help="share of examples without a tag")
     ap.add_argument("--ocr-weight", type=float, default=1.0, help="multiplier on OCR sources' shares")
+    ap.add_argument("--max-share", action="append", metavar="TRADITION=FRACTION",
+                    help="most of its language's training tokens a tradition may have "
+                         f"(repeatable; default {' '.join(MAX_SHARE)})")
     ap.add_argument("--chunk-scores", help="JSONL of {id, bpc} for every chunk")
     ap.add_argument("--drop-noisiest", type=float, default=0.15,
                     help="with --chunk-scores: share of each OCR source's chunks to drop")
@@ -187,6 +199,15 @@ def main() -> None:
     ap.add_argument("--out", default="mix")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+
+    if args.max_share is None:
+        args.max_share = MAX_SHARE
+    max_share = {}
+    for item in args.max_share:
+        name, _, frac = item.rpartition("=")
+        if not name or not 0 < float(frac) <= 1:
+            sys.exit(f"--max-share wants TRADITION=FRACTION, such as Tenrikyo=0.11, not {item!r}")
+        max_share[name] = float(frac)
 
     rng = random.Random(args.seed)
     count = token_counter(args.tokenizer)
@@ -212,6 +233,10 @@ def main() -> None:
     total = args.tokens or sum(corpus_tokens.values())
     budget = {"ja": total * args.ja_share, "en": total * (1 - args.ja_share)}
 
+    unknown = set(max_share) - {c["tradition"] for pool in pools.values() for c in pool}
+    if unknown:
+        sys.exit(f"--max-share: no tradition named {', '.join(sorted(unknown))} in the corpus")
+
     examples, report = [], {}
     for lang, pool in pools.items():
         src_n, src_trad, by_src = defaultdict(float), {}, defaultdict(list)
@@ -226,7 +251,8 @@ def main() -> None:
         # tempered size, scaled by how much of the tradition is OCR when --ocr-weight < 1
         trad_w = {t: n ** args.alpha * sum(src_n[s] * q[s] for s in src_n if src_trad[s] == t) / n
                   for t, n in trad_n.items()}
-        trad_alloc, short = waterfill(budget[lang], trad_w, {t: args.cap * n for t, n in trad_n.items()})
+        trad_cap = {t: min(args.cap * n, max_share.get(t, 1.0) * budget[lang]) for t, n in trad_n.items()}
+        trad_alloc, short = waterfill(budget[lang], trad_w, trad_cap)
         if short:
             print(f"warning: {lang}: {short:,.0f} tokens of the budget cannot be placed without "
                   f"repeating some text more than {args.cap:g} times", file=sys.stderr)

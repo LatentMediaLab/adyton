@@ -14,7 +14,7 @@ This repository holds what the model is made from and how it is made: the traini
 ## Status
 
 - **Corpus:** done. 1,685,400 English words from 52 sources, and 2,431,764 Japanese characters from 36 sources. In December 2026 it was widened beyond the world religions, to ancient state cults, oracles and prophecy, folk and esoteric religion and Indigenous ceremonies (see [Which traditions](#which-traditions)).
-- **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)). A pilot compared training its base and its instruct checkpoint. The blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)).
+- **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)). A pilot compares training its base and its instruct checkpoint. In the first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round, whose replies are all verbatim scripture, is under way.
 - **Training:** the full run has not started. The training set is drawn by `tools/mix.py` (see [The training mix](#the-training-mix)). The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on an Apple M2 Max with 32 GB of memory.
 
 ## Choosing the base model
@@ -57,7 +57,7 @@ What the scores show, read source by source (`compare_bases.py summary --by-sour
 
 - **Some texts are already memorised,** which flatters the model that saw them without saying how well it will learn a new voice. Gemma 4 scores far better than the others on the Japanese texts from Wikisource: the Orthodox psalter (2.24 against llm-jp-4's 3.24), the Meiji psalms (2.47 against 3.08) and the Anglican prayer book (2.18 against 2.62). Qwen3.5 and Gemma 4 have probably seen the kanbun Lotus Sutra (1.28 and 1.80 against 2.85), and llm-jp-4 Pickthall's Qur'an (0.18). Most of Gemma 4's lead on transcribed Japanese comes from such texts.
 - **On text no model can have memorised,** llm-jp-4 and Gemma 4 at 8 bits are close. On the OCR texts, whose exact wording exists nowhere else, Gemma 4 leads by 3% and Qwen3.5 trails by 6%. On texts that are rare online (the Ainu songs, the norito, the Mikagura-uta, the hymns), llm-jp-4 and Gemma 4 are within 3% of each other.
-- **Kanbun favours Qwen3.5 and Gemma 4,** from their Chinese training: the Pure Land sutras score 2.75 and 2.98 against llm-jp-4's 3.86. The sutras are about 5% of the Japanese training mix.
+- **Kanbun favours Qwen3.5 and Gemma 4,** from their Chinese training: the Pure Land sutras score 2.75 and 2.98 against llm-jp-4's 3.86. The kanbun sutras are about 3.7% of the Japanese training mix.
 - **At 4 bits,** llm-jp-4 loses 3–6%. Qwen3.5 loses 2–4% and Gemma 4 9–18%, but both were re-quantized from 8-bit releases, embeddings included, which probably overstates the loss; a 4-bit Gemma 4 made from its full-precision weights was not tested.
 
 **The choice is llm-jp-4 8B.** It needs the fewest tokens for Japanese. At 4 bits, the size it would run at, it scores best of the three on the OCR text that no model can have memorised. Gemma 4 is about as good at 8 bits, but it is larger and slower. On the M2 Max it generated 24 tokens a second at 8 bits and 40 at 4 bits, against 39 and 66 for llm-jp-4. At 66 tokens a second, llm-jp-4 writes a 95-character Japanese reply in about 1.5 seconds, once the conversation so far is cached.
@@ -84,7 +84,7 @@ Each LoRA trained for one pass over the data (774 examples, about 30 minutes on 
 | Short instructions followed correctly, of 5            |             – |               1 |                 5 |
 
 - **Both LoRAs dropped the assistant's manner completely.** Neither used a single assistant phrase. Both answer in a few lines of scripture-like speech, often new text rather than a copied passage. Without the LoRA, the instruct model writes long, structured counselling, even when it is told it is a god (`### 2. 安全網を整えるべし`).
-- **Neither yet answers the question directly.** Most replies are oblique. The pilot's training replies were chosen by topic keyword, not written for the question, so both LoRAs learned that obliqueness.
+- **Neither yet answers the question directly.** Most replies are oblique. The first round's training replies were chosen by topic keyword, not written for the question, so both LoRAs learned that obliqueness.
 - **The voice adapter breaks instruction-following.** With the LoRA loaded, the instruct model answered a yes/no question with a verse, and a request for a 1–5 rating with a line from the Gita (`tools/pilot.py checks`). So the adapter must be switched off for steering calls. On the instruct model, that means one model in memory with the adapter switched on or off for each call. The base route needs the instruct model loaded as well.
 
 The 60 LoRA replies were then rated blind, from 1 to 5, in December 2026:
@@ -108,11 +108,13 @@ The first round's replies were scripture chosen by topic, and scripture cannot s
 - **One quoted passage per question,** instead of two.
 
 > [!IMPORTANT]
-> **The written drafts are generic, and their imagery is narrow.** The artist is rating them anyway, because the model needs examples of an acceptable answer: one that answers the seeker directly, in the god's voice. But they are plainer than what the first round's LoRAs already say. They also draw on a small stock of nature images, much of it from shinkyou's own examples. Of the 240 Japanese drafts, 春 appears in 31%, 刻 in 30%, 月 in 28% and 道 in 25%; 夜, 光 and 風 each appear in over a fifth, and 11% have a name being called. If trained in at scale, this would flatten the model's voice. Before written replies are used beyond this pilot:
+> **The written drafts are generic, and their imagery is narrow.** The artist rated them anyway, because the model needs examples of an acceptable answer: one that answers the seeker directly, in the god's voice. But they are plainer than what the first round's LoRAs already say. They also draw on a small stock of nature images, much of it from shinkyou's own examples. Of the 240 Japanese drafts, 春 appears in 31%, 刻 in 30%, 月 in 28% and 道 in 25%; 夜, 光 and 風 each appear in over a fifth, and 11% have a name being called. If trained in at scale, this would flatten the model's voice. Before written replies are used beyond this pilot:
 >
 > - **Use less imagery:** at most one image, or none, so that the answer itself carries the reply.
 > - **Where there is an image, make it varied and esoteric:** taken from the corpus's own symbols and rites, not the moon, spring wind and dawn that qwen3:14b keeps returning to.
 > - Possible ways to do it: give the drafting model liturgy passages as its source of images instead of shinkyou's examples, or reject a draft whose images are already common in the sheet.
+>
+> The third round dropped written replies altogether instead (see [Third round](#third-round)).
 
 The liturgy chunks, the training settings and the 30 evaluation questions stay the same, so the new ratings can be compared with the first. The second round's files go to `pilot/out/round2/`.
 
@@ -139,7 +141,7 @@ The liturgy chunks, the training settings and the 30 evaluation questions stay t
 
 ## The corpus
 
-The corpus holds the words said, sung or chanted in worship, in English and in Japanese: prayers, hymns, litanies, rites, blessings, and the scripture each tradition recites aloud.
+The corpus holds the words said, sung or chanted in worship, in English and in Japanese: prayers, hymns, litanies, rites, blessings, and the scripture each tradition recites aloud. It also holds a god's own words as a prophet or medium gave them: oracles, prophecy and revelations, the voice the model is meant to speak in.
 
 The two languages are kept apart, in separate files, so they can be weighted or used on their own. The Japanese layer is there because the model is meant for a Japanese audience. It holds:
 
@@ -151,6 +153,7 @@ The two languages are kept apart, in separate files, so they can be weighted or 
 ## What counts as liturgical here
 
 - **In:** prayer books, service books, hymnals, chant collections, ritual formulas, and recited scripture where recitation _is_ the worship (the Psalms, the Qur'an, paritta chants, Vedic hymns, the Japji).
+- **Also in, though not worship:** a god's words given through a prophet or medium, such as the oracles of Ishtar of Arbela, the Greek and Sibylline oracles, the Poemandres and the Osashizu.
 - **Out:** commentary, theology, history, sermons, and the scholarly apparatus around old translations: prefaces, footnotes, page numbers, indexes.
 
 ## Which traditions
@@ -242,23 +245,24 @@ Every text is public domain, CC0 or CC-BY, so the corpus and any weights trained
 - **Languages:** half the training tokens are Japanese and half English (`--ja-share`).
 - **Traditions:** within each language, a tradition's share is proportional to its size to the power 0.3 (`--alpha`). A power of 1 would keep the corpus proportions; 0 would give every tradition the same share. Sources within a tradition are balanced the same way, with a power of 0.5 (`--source-alpha`), so that the Rig Veda does not stand for all of Hinduism.
 - **A cap on repetition:** no text is repeated more than five times (`--cap`). Past that, a model starts to memorise a text rather than learn its voice. The smallest traditions reach the cap and so stay below an equal share; the remedy for them is more text, not more repeats.
+- **A cap on one tradition's share:** the Osashizu alone would make Tenrikyo the largest Japanese tradition in training, at 15%: one religion's voice, in colloquial Meiji Yamato dialect. So Tenrikyo is held to 11% of the Japanese tokens, a little below the Qur'an (`--max-share Tenrikyo=0.11`; `Tenrikyo=1` lifts the cap). What it cannot take goes to the other traditions.
 - **Tags:** each training example begins with its tradition on a line of its own, in the example's language: `【神道】`, `【キリスト教】`, `【Shinto】`. One example in ten is left untagged (`--untagged`), so the model also learns an unlabelled voice that blends them all. To steer the trained model, begin the prompt with a tag; for the blend, leave it off.
 - **Validation:** up to six chunks of each tradition (5%, and never the only chunks of a small source) are held out before anything is repeated. Traditions with fewer than eight chunks (English Sikhism, Confucianism, Hermeticism and the Aztec and Inca prayers, Japanese Taoism) give none.
 - **OCR noise:** once the base model is chosen, every chunk can be scored with it and the noisiest 15% of each OCR source dropped (`--chunk-scores`). Ranking is within each source, because the _Omoro Sōshi_ is hard for any model without being noisy. Down-weighting OCR texts wholesale (`--ocr-weight`) is possible but off by default: most of the Japanese layer's non-Christian texts are OCR, so it would hand their share to Christianity.
 
-With the default settings, about 4.3 million tokens (estimated) in 3,129 examples, Abrahamic texts fall from 58% to 31% of the English and from 31% to 24% of the Japanese. Tenrikyo, small until the Osashizu was added, now has the largest Japanese share (15%). The pilot's three rounds all used the mix built on 24 December 2026, before the sources added since then; the table shows the mix as the current corpus would give it. Shares below are of the corpus left after the validation hold-out:
+With the default settings, about 4.3 million tokens (estimated) in 3,130 examples, Abrahamic texts fall from 58% to 31% of the English and from 31% to 26% of the Japanese. Tenrikyo, 3% of the Japanese training before the Osashizu was added, is now 11%, at its cap. The pilot's three rounds all used the mix built on 24 December 2026, before the sources added since then; the table shows the mix as the current corpus would give it. Shares below are of the corpus left after the validation hold-out:
 
 | Tradition                 | English corpus | English training | Japanese corpus | Japanese training |
 | ------------------------- | -------------: | ---------------: | --------------: | ----------------: |
-| Christianity              |          28.2% |            11.7% |           19.5% |             13.1% |
-| Tenrikyo                  |              – |                – |           32.2% |             15.3% |
-| Hinduism                  |          20.0% |            10.6% |            3.1% |              7.6% |
-| Islam                     |           9.1% |             8.4% |           11.7% |             11.3% |
+| Christianity              |          28.2% |            11.7% |           19.5% |             13.9% |
+| Tenrikyo                  |              – |                – |           32.2% | 11.0% (share cap) |
+| Hinduism                  |          20.0% |            10.6% |            3.1% |              8.1% |
+| Islam                     |           9.1% |             8.4% |           11.7% |             12.0% |
 | Judaism                   |          20.4% |            10.6% |               – |                 – |
-| Zoroastrianism            |           3.7% |             6.4% |           11.2% |             11.1% |
-| Ancient Egyptian religion |           3.5% |             6.3% |            9.8% |             10.7% |
-| Buddhism                  |           4.8% |             6.9% |            3.8% |              8.1% |
-| Ryukyuan religion         |              – |                – |            5.6% |              9.1% |
+| Zoroastrianism            |           3.7% |             6.4% |           11.2% |             11.9% |
+| Ancient Egyptian religion |           3.5% |             6.3% |            9.8% |             11.3% |
+| Buddhism                  |           4.8% |             6.9% |            3.8% |              8.5% |
+| Ryukyuan religion         |              – |                – |            5.6% |              9.6% |
 | Ancient Greek religion    |           2.1% |             5.5% |               – |                 – |
 | Jainism                   |           1.2% |             4.6% |            0.9% |     4.0% (capped) |
 | Gaelic folk religion      |           1.6% |             5.0% |               – |                 – |
@@ -276,7 +280,7 @@ With the default settings, about 4.3 million tokens (estimated) in 3,129 example
 
 ## Dialogue pairs
 
-In the pilot, each seeker's question was paired with a passage chosen by topic keyword, and both LoRAs learned to answer obliquely. Scripture has better material for teaching a direct answer: places where someone asks a god, a sage or the text itself, and is answered. [`tools/dialogues.py`](tools/dialogues.py) collects them into `corpus/dialogues.jsonl`.
+In the pilot's first round, each seeker's question was paired with a passage chosen by topic keyword, and both LoRAs learned to answer obliquely. Scripture has better material for teaching a direct answer: places where someone asks a god, a sage or the text itself, and is answered. [`tools/dialogues.py`](tools/dialogues.py) collects them into `corpus/dialogues.jsonl`.
 
 - **By rule,** from texts that mark their speakers:
   - Arjuna and Krishna in both Gitas
@@ -328,10 +332,11 @@ Not mined:
 - the Rig Veda's dialogue hymns, whose speakers are not marked
 - the Book of the Dead, whose question-and-answer glosses are commentary
 - the Lotus Sutra's Kannon chapter in English, where the question is only reported
+- the Osashizu, whose questions are known only from the record of each occasion, which is left out of the clean text
 
 ## Names and voice
 
-The god of the series belongs to no tradition. It draws on all of them, so it must not name one: no Allah or Krishna, no Tao or Qur'an, no 比丘 or 涅槃. In the pilot, the replies named a religion about as often as the replies they were trained on did (see [Base or instruct](#base-or-instruct)). So the fix is in the training data: no training reply may name one.
+The god of the series belongs to no tradition. It draws on all of them, so it must not name one: no Allah or Krishna, no Tao or Qur'an, no 比丘 or 涅槃. In the pilot's first round, the replies named a religion about as often as the replies they were trained on did (see [Base or instruct](#base-or-instruct)). So the fix is in the training data: no training reply may name one.
 
 [`corpus/names.toml`](corpus/names.toml) lists what counts as a name, in English and in Japanese:
 
@@ -346,7 +351,7 @@ The general words for the divine (God, Lord, 神, 主, 天) are not listed: the 
 
 Where it is applied:
 
-- **Pilot replies:** `tools/pilot.py data` leaves out every passage that names one. That is 13% of the Japanese passages and 41% of the English ones. Most of the English loss is the Qur'an, where "Allah" appears in 1,992 passages. It keeps 2,754, and replies are drawn evenly across sources anyway.
+- **Pilot replies:** in the first two rounds, `tools/pilot.py data` left out every passage that named one. That was 13% of the Japanese passages and 41% of the English ones. Most of the English loss was the Qur'an, where "Allah" appears in 1,992 passages. It kept 2,754, and replies are drawn evenly across sources anyway. From the third round, `tools/pilot.py passages` cuts out the sentence that names one instead, and the passage runs on either side of it.
 - **Dialogue pairs:** an address that names someone is cut, the same way a long turn is cut, and the words that remain are the text's own. For example, "O Noah! Lo! he is not of thy household" becomes "Lo! he is not of thy household", and `あゝスピタマよ、` is dropped from the start of an answer. Pairs that still name one are listed in the `names` field and left out of the usable count.
 - **Not yet applied:** the liturgy chunks in the training mix still name their gods. They teach the register, not the reply, and whether names leak from them into replies has not been tested.
 
@@ -370,7 +375,7 @@ The rules were checked against the artist's own judgement. The artist marked 98 
 - Of the passages the rules keep, the artist kept 75%. The artist kept all five English passages tagged `first`, and seven of the nine Japanese ones.
 - What the rules miss is mostly content rather than voice: laws (a widow's provision, the direction of prayer), lists of peoples, and fragments that need their context. Rules on grammar cannot see these, so the rules stop there.
 
-After both filters, 937 of the 1,581 Japanese passages and 2,438 of the 3,593 English ones remain as possible replies, and 57 of the 82 usable dialogue pairs.
+In the first two rounds, 937 of the 1,581 Japanese passages and 2,438 of the 3,593 English ones remained as possible replies after both filters, and 57 of the 82 usable dialogue pairs. In the third round, which draws on more English texts and loses no passage to a name, 894 of 1,454 Japanese passages and 4,797 of 6,637 English ones remain, and the same 57 dialogue pairs.
 
 ## Layout
 
