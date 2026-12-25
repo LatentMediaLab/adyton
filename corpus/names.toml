@@ -21,6 +21,8 @@ gods = [
   "Ishtar", "Istar", "Asshur", "Ashur", "Bel", "Belit", "Nabu", "Shamash", "Marduk", "Ninlil", "Phoebus",
   "Ares", "Poseidon", "Hephaestus", "Hera", "Rhea", "Cronos", "Hades", "Persephone", "Artemis", "Pallas",
   "Heracles", "Man-Shepherd", "Poemandres", "Pimander", "Trismegistus",
+  # found in the round 3 pool after the blind ratings (Dhu'l-Qarneyn, December 2026)
+  "Brahm", "Baal", "Mara", "Māra", "Satan", "Iblis", "Gabriel",
 ]
 people = [
   "Muhammad", "Mohammed", "Moses", "Abraham", "Noah", "David", "Solomon", "Mary", "Zachariah", "Elijah",
@@ -31,7 +33,12 @@ people = [
   "Nebuchadrezzar", "Nebuchadnezzar", "Ishmael", "Gedaliah", "Nethaniah", "Ahikam", "Cecrops", "Minos",
   "Lycurgus", "Croesus", "Agamemnon", "Sibyl", "Tat", "Handsome Lake", "Ganio'dai'io'", "Ganiodai'io'",
   "Gaiant'waka", "Taa'wonyas",
+  "Adam", "Pharaoh", "Joseph", "Aaron", "Isaac", "Dhu'l-Qarneyn", "Dhu'l-Kifl", "Shu'eyb", "Salih", "Haman",
+  "Korah", "Goliath", "Saul", "John", "Idris", "Elisha", "Imran", "Luqman", "Gotama", "Buddhas", "Jesse",
+  "Jehudi",
 ]
+# names that are also ordinary words (a lot, a job): matched only with their capital
+cased = ["Lot", "Job", "Hud"]
 religions = [
   "Islam", "Muslim", "Muslims", "Christian", "Christians", "Christianity", "Hindu", "Hindus", "Hinduism",
   "Buddhist", "Buddhists", "Buddhism", "Jew", "Jews", "Jewish", "Judaism", "Sikh", "Sikhs", "Sikhism",
@@ -40,14 +47,14 @@ religions = [
 scriptures = [
   "Koran", "Quran", "Qur'an", "Veda", "Vedas", "Vedic", "Upanishad", "Upanishads", "Gita", "Torah",
   "Gospel", "Bible", "Psalter", "Sutra", "Sutras", "Avesta", "Gathas", "Shastras", "Granth",
-  "Gai'wiio'", "Gai'wiio",
+  "Gai'wiio'", "Gai'wiio", "Bhagavad-gita",
 ]
 roles = [
   "Brahmin", "Brahmins", "Brahmana", "bhikkhu", "bhikkhus", "Sangha", "Levite", "Levites", "rabbi", "imam",
-  "Messiah", "apostle", "apostles",
+  "Messiah", "apostle", "apostles", "Saṅgha", "Yogi", "Yogis",
 ]
 places = ["Israel", "Zion", "Jerusalem", "Mecca", "Sinai", "Kurukshetra", "Shravasti", "Benares", "Delphi",
-          "Olympus", "Honon'diont"]
+          "Olympus", "Honon'diont", "Eden", "Makka", "Ka'bah", "Al-Madinah", "Yathrib", "Jordan", "Sodom"]
 # the peoples and places the oracles and prophets address: a reply that names them speaks to its
 # first hearers, not to the seeker
 ancient = [
@@ -55,10 +62,15 @@ ancient = [
   "Ammon", "Damascus", "Tyre", "Sidon", "Philistines", "Lebanon", "Arbela", "Nineveh", "Arcadia", "Delos",
   "Sparta", "Lacedaemon", "Argos", "Hellas", "Greeks", "Rome", "Romans", "Italy", "Persians", "Medes",
   "Phrygia", "Hebrews", "Seneca", "Onondaga", "Iroquois", "Allegany", "Tonawanda",
+  "Thamud", "A'ad", "Midian", "Sheba", "Sabaeans", "Arabs", "Arabian", "Arabic", "Gog", "Magog", "Gaza",
+  "Chebar", "Tarshish", "Hamath", "Arpad", "Kedar", "Tubal", "Ashkelon", "Elam", "Nimrim", "Heshbon",
+  "Sibmah", "Jazer", "Elealeh", "Sepharvaim", "Ararat", "Nile", "Asia", "Europe", "Macedonia", "Persian",
+  "Syria", "Libya", "Ethiopia", "India", "Indian", "Indians",
 ]
 terms = [
   "Brahman", "Brahmic", "Dharma", "Dhamma", "Nirvana", "Nibbana", "Yog", "Yoga", "Sabbath", "Ramadan",
-  "Baresman", "Amrit", "Om", "Aum", "Logos",
+  "Baresman", "Amrit", "Om", "Aum", "Logos", "Asherim", "Zaqqum", "Kalpa", "Prakriti", "Pitris", "Bhuts",
+  "Swarga", "Asuras", "Tamas", "Rajas", "Sattwan",
 ]
 
 [ja]
@@ -71,15 +83,17 @@ gods = [
 ]
 people = [
   "マホメット", "モハメッド", "ムハンマド", "モーゼ", "モーセ", "アブラハム", "ノア", "ダビデ", "マリア", "ザカリア",
-  "佛陀", "仏陀", "如來", "如来", "釋迦", "釈迦", "世尊", "菩薩", "羅漢", "アルジュナ", "プリター", "パーンドゥ",
+  "佛陀", "仏陀", "如來", "如来", "釋迦", "釈迦", "世尊", "菩薩", "羅漢", "アルジュナ", "プリター", "パーンドゥ", "バーンドゥ",
   "クンティー", "バラタ", "パラタ", "クル族", "ナーナク", "ザラツシトラ", "スピタマ", "スピターマ", "スビタマ",
   "ゾロアスター", "老子", "孔子", "親鸞", "法然",
+  "ファラオ", "アダム", "アプラハム", "イスマエル", "ヨナス", "ロット", "イブリス", "ヨセフ", "アアロン", "イサアク",
+  "ヤコブ", "エリシア",
 ]
 religions = [
   "佛教", "仏教", "佛法", "仏法", "回教", "イスラム", "基督教", "キリスト教", "耶蘇", "神道", "天理教", "道教",
-  "儒教", "婆羅門教", "拜火教", "ユダヤ", "猶太",
+  "儒教", "婆羅門教", "拜火教", "ユダヤ", "猶太", "ムスリム",
 ]
 scriptures = ["コーラン", "クルアーン", "吠陀", "ヴェーダ", "聖書", "福音", "經典", "経典", "佛典", "仏典"]
 roles = ["比丘", "沙門", "婆羅門", "僧伽", "使徒", "預言者", "司祭", "神父", "牧師", "祭司", "神主", "和尚", "ラビ"]
-places = ["イスラエル", "エルサレム", "シオン", "メッカ", "高天原", "やまと", "ぢば"]
+places = ["イスラエル", "エルサレム", "シオン", "メッカ", "高天原", "やまと", "ぢば", "シナイ", "マヂアン", "タームド", "アド"]
 terms = ["涅槃", "般若", "念佛", "念仏", "南無", "阿耨多羅", "梵行", "梵"]

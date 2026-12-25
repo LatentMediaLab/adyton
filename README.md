@@ -14,7 +14,7 @@ This repository holds what the model is made from and how it is made: the traini
 ## Status
 
 - **Corpus:** done. 1,685,400 English words from 52 sources, and 2,431,764 Japanese characters from 36 sources. In December 2026 it was widened beyond the world religions, to ancient state cults, oracles and prophecy, folk and esoteric religion and Indigenous ceremonies (see [Which traditions](#which-traditions)).
-- **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)). A pilot compares training its base and its instruct checkpoint. In the first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round, whose replies are all verbatim scripture, is under way.
+- **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)). A pilot compares training its base and its instruct checkpoint. In the first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round's replies were all verbatim scripture: the second round's images went, but the Japanese replies still rarely answer the question (see [Third round](#third-round)).
 - **Training:** the full run has not started. The training set is drawn by `tools/mix.py` (see [The training mix](#the-training-mix)). The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on an Apple M2 Max with 32 GB of memory.
 
 ## Choosing the base model
@@ -132,6 +132,25 @@ That holds for any writer, the artist included: whoever writes the replies becom
 That gives 312 quoted passages, two for each question (240 Japanese, 72 English), and 57 dialogue pairs. The Japanese replies come from all five sources, between 60 passages of the Qur'an and 16 of the Mikagura-uta. The English come from ten of the eleven: 10 to 12 each from the Prophets, the Code of Handsome Lake, the Qur'an, the Dhammapada and the Tao Te Ching, 7 each from the Gita and the Christian Sibylline books, and 1 to 3 from the Ishtar, Greek and Jewish Sibylline oracles. No Poemandres passage was among any question's five best. The balance has a cost. The Japanese questions share many of their nearest passages, so once those are taken, a question often gets its fifth- to fifteenth-best. The chosen passages score 0.15 on average, against 0.30 for each question's best. Windows with OCR residue are also left out: the 坂本 Qur'an's verse numbers misread as kana or numerals (ヌズされど, 九答へん, 、ニ。), and English windows that start or end mid-sentence where the splitter took Pickthall's "for lo!" for a sentence's end.
 
 The liturgy chunks, the training settings and the 30 evaluation questions stay the same as in the first two rounds. The third round's files go to `pilot/out/round3/`.
+
+The third round's replies were rated blind, from 1 to 5, in December 2026:
+
+|                                          | Base + LoRA | Instruct + LoRA |
+| ---------------------------------------- | ----------: | --------------: |
+| Sounds like a god, Japanese / English    | 3.50 / 2.20 |     3.60 / 2.90 |
+| Answers the question, Japanese / English | 1.60 / 1.20 |     1.90 / 3.50 |
+
+- **The Japanese replies rate about as they did in the first round.** Choosing passages by meaning did not make them answer the question. Question by question, the instruct LoRA did better on 9 for sounding like a god and the base LoRA on 6 (5 even); for answering, 6 against 4 (10 even).
+- **The base LoRA's English failed, from a fault in its training data.** Six of the 72 English training replies began with a stray quote mark, where a text opens each paragraph of a quoted speech with one: Parker's Code of Handsome Lake (`" Then it was said …`) and the JPS Prophets (`’If thou hast run with the footmen`). The base LoRA began 28 of its 30 English replies with ’ and then recited a passage it had learnt; seven were the same verse of Micah ("Shall I be pure with wicked balances"), one of its training replies. So the English ratings do not compare the two checkpoints fairly.
+- **The instruct LoRA's English answered best of any round,** 3.50 against 1.90 in the first, but partly by leaving the scripture voice: "You're tied to a woman who can't have children" answers the question and was rated 1 for sounding like a god. Its best replies did both: "Yes, thou mayst. I will remove thy fetters and will strengthen thy feeble limbs."
+- **The second round's images are gone,** as intended: 刻, 月 and 春 appear in 1%, 0% and 0% of the Japanese replies, against 48%, 32% and 31%. But the LoRAs amplified a habit of the scripture instead. 渠等 ("they") is in 42% of the Japanese replies and 11% of the training replies, so the god often speaks of "them" rather than to the seeker. Replies with it were rated more like a god (3.72 against 3.41) and less of an answer (1.56 against 1.91). To the artist it sometimes sounds like a preacher addressing a crowd, which can work, and sometimes like speaking of God in the third person. It is left as it is for now.
+- **Smaller faults:** two replies loop on one phrase until the length limit and one has a stray English fragment (動ity), all from the instruct LoRA. 13 of the 180 samples are mostly a corpus passage word for word, against 1 in the second round. One reply named Dhu'l-Qarneyn, a figure of the Qur'an that `corpus/names.toml` did not list.
+
+Fixed since, for the next round:
+
+- **Quote marks:** `tools/pilot.py` trims quote marks at a passage's edges that the passage does not itself open or close, and leaves out a passage with an unpaired straight quote.
+- **Narrative:** `tools/voice.py` also counts Parker's way of introducing speech as narrative ("They said :", "And the prophet answering said, ' …").
+- **Names:** [`corpus/names.toml`](corpus/names.toml) gained 91 English and 18 Japanese names found in the third round's pool. They include the Qur'an's prophets and peoples (Dhu'l-Qarneyn, Pharaoh, Joseph, Thamud, Iblis; ファラオ, ヨセフ), the nations and places the Prophets and the Sibylline books address, the Gita's and the Dhammapada's own terms (Prakriti, Māra, Gotama), and "Bhagavad-Gita", whose chapter endings ("HERE ENDETH CHAPTER II. OF THE BHAGAVAD-GITA") had been passing the filters as possible replies.
 
 [`tools/rate.py`](tools/rate.py) serves a sheet as a local page for rating:
 
@@ -304,11 +323,11 @@ Translators' bracketed glosses are removed or unwrapped, as in the pilot. Repeat
 
 Forms of address that name someone are cut, as described under [Names and voice](#names-and-voice). A pair that still names a god, a religion or a scripture after that is kept, with the names listed in its `names` field.
 
-Result, December 2026: 151 pairs, 99 English and 52 Japanese. 82 of them are usable, meaning neither noisy nor naming a religion: 58 English and 24 Japanese.
+Result, December 2026: 151 pairs, 99 English and 52 Japanese. 78 of them are usable, meaning neither noisy nor naming a religion: 54 English and 24 Japanese.
 
 | Text                                | Language | Pairs | Noisy | Name a religion | Usable |
 | ----------------------------------- | -------- | ----: | ----: | --------------: | -----: |
-| Qur'an (Pickthall)                  | English  |    41 |     0 |              16 |     25 |
+| Qur'an (Pickthall)                  | English  |    41 |     0 |              20 |     21 |
 | Bhagavad Gita (Arnold)              | English  |    13 |     0 |               6 |      7 |
 | Psalms (JPS)                        | English  |    13 |     0 |               4 |      9 |
 | Upanishads (Paramananda)            | English  |     8 |     0 |               3 |      5 |
@@ -347,7 +366,7 @@ The god of the series belongs to no tradition. It draws on all of them, so it mu
 - sacred places
 - terms that belong to one tradition, such as the Tao, nirvana and 梵
 
-The general words for the divine (God, Lord, 神, 主, 天) are not listed: the god may speak of God, just not by name. The JPS's "LORD", which stands for the divine name, is listed. [`tools/names.py`](tools/names.py) finds the names in a text. In English it matches whole words, so "Brahmanas" does not match "Brahman". In Japanese it matches anywhere in the text, except that katakana names must stand alone, so `ラビ` is not found inside `アラビヤ`.
+The general words for the divine (God, Lord, 神, 主, 天) are not listed: the god may speak of God, just not by name. The JPS's "LORD", which stands for the divine name, is listed. [`tools/names.py`](tools/names.py) finds the names in a text. In English it matches whole words, so "Brahmanas" does not match "Brahman". An apostrophe in a name matches either ' or ’, and the few names that are also ordinary words (Lot, Job, Hud) match only with their capital. In Japanese it matches anywhere in the text, except that katakana names must stand alone, so `ラビ` is not found inside `アラビヤ`.
 
 Where it is applied:
 
@@ -375,7 +394,7 @@ The rules were checked against the artist's own judgement. The artist marked 98 
 - Of the passages the rules keep, the artist kept 75%. The artist kept all five English passages tagged `first`, and seven of the nine Japanese ones.
 - What the rules miss is mostly content rather than voice: laws (a widow's provision, the direction of prayer), lists of peoples, and fragments that need their context. Rules on grammar cannot see these, so the rules stop there.
 
-In the first two rounds, 937 of the 1,581 Japanese passages and 2,438 of the 3,593 English ones remained as possible replies after both filters, and 57 of the 82 usable dialogue pairs. In the third round, which draws on more English texts and loses no passage to a name, 894 of 1,454 Japanese passages and 4,797 of 6,637 English ones remain, and the same 57 dialogue pairs.
+In the first two rounds, 937 of the 1,581 Japanese passages and 2,438 of the 3,593 English ones remained as possible replies after both filters, and 57 of the 82 usable dialogue pairs. In the third round, which draws on more English texts and loses no passage to a name, 894 of 1,454 Japanese passages and 4,797 of 6,637 English ones remain, and the same 57 dialogue pairs. With the names and quote marks fixed after its ratings, the same passages would give 878 Japanese and 4,518 English replies, and 53 of the 78 usable dialogue pairs.
 
 ## Layout
 

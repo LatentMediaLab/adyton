@@ -43,7 +43,10 @@ COLUMN = "voice (keep/drop)"
 
 RULES = {
     "en": {
-        "narrative": r"\b(?:said|say|saith|says|answered|asked|ask them)\b(?: unto [^:.!?]{1,40})?:",
+        # Parker's Code of Handsome Lake sets a space before the colon ("They said :") and opens
+        # speech with a quote mark after a comma ("And the prophet answering said, ' They ...")
+        "narrative": r"\b(?:said|say|saith|says|answered|asked|ask them)\b(?: unto [^:.!?]{1,40})? ?:"
+                     r"|\b(?:said|saith|says|answered|asked|replied|shouted|cried)\b,? ?[\"'“‘]|\bit was said\b",
         "prayer": r"\b(?:O|Oh|my|our|Our|My) (?:Lord|LORD|God)\b|[a-z,;:] (?:Thou|Thee|Thy|Thine)\b",
         "about": r"(?<!I am )(?<!I am the )(?<!your )(?<!thy )\b(?:God|Lord|LORD)\b"
                  r"|[a-z,;:] (?:He|Him|His|Himself)\b",

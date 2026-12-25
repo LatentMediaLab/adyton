@@ -23,15 +23,18 @@ LIST = Path(__file__).resolve().parent.parent / "corpus" / "names.toml"
 
 @cache
 def patterns(lang: str) -> list[tuple[str, re.Pattern]]:
-    words = [w for group in tomllib.loads(LIST.read_text(encoding="utf-8"))[lang].values() for w in group]
+    groups = tomllib.loads(LIST.read_text(encoding="utf-8"))[lang]
+    cased = set(groups.get("cased", []))
+    words = {w for group in groups.values() for w in group}
     out = []
-    for w in sorted(set(words), key=len, reverse=True):
+    for w in sorted(words, key=len, reverse=True):
         if lang == "ja":  # a katakana name only as a whole word: ラビ is not in アラビヤ
             kata = all("ァ" <= c <= "ヺ" or c in "ー=＝" for c in w)
             out.append((w, re.compile(rf"(?<![ァ-ヺー]){re.escape(w)}(?![ァ-ヺー])" if kata else re.escape(w))))
-        else:  # whole words; case matters only for entries like LORD
-            flags = 0 if any(c.isupper() for c in w[1:]) else re.IGNORECASE
-            out.append((w, re.compile(rf"(?<![\w'’-]){re.escape(w)}(?![\w-])", flags)))
+        else:  # whole words; case matters only for entries like LORD, and for the cased group (Lot, not lot)
+            flags = 0 if w in cased or any(c.isupper() for c in w[1:]) else re.IGNORECASE
+            body = re.sub(r"['’]", "['’]", re.escape(w))  # Dhu'l-Qarneyn is also Dhu’l-Qarneyn
+            out.append((w, re.compile(rf"(?<![\w'’-]){body}(?![\w-])", flags)))
     return out
 
 

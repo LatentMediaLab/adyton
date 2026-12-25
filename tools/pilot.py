@@ -162,7 +162,30 @@ def clean_enough(w: str, lang: str, source: str = "") -> bool:
     elif re.match(r"[\"'“‘(]?[a-z]", w) or re.search(r"\b[Ll]o!$", w):
         return False
     pairs = ["「」", "『』", "“”"] if lang == "ja" else ["“”"]
+    if lang == "en" and w.count('"') % 2:  # a quotation opened or closed outside the window
+        return False
     return all(w.count(a) == w.count(b) for a, b in pairs)
+
+
+def unquote(w: str, lang: str) -> str:
+    """A window without the quote marks at its edges that it does not itself close or open. Some
+    texts open each paragraph of a quoted speech with a mark (Parker's " Then it was said ..., the
+    JPS's ’If thou hast run ...), and a quotation's last sentence ends with one. Round 3 trained on
+    six such replies, and its base LoRA then began 28 of its 30 English replies with ’."""
+    if lang != "en":
+        return w
+    head = w[:1]
+    if (head == '"' and w.count('"') % 2) or (head == "“" and w.count("“") > w.count("”")) \
+            or (head == "‘" and w.count("‘") > w.count("’")) \
+            or (head == "’" and not re.match(r"’(?:tis|twas|twere|twill|twould)\b", w, re.I)) \
+            or re.match(r"'\s", w):
+        w = w[1:].lstrip()
+    tail = w[-1:]
+    if (tail == '"' and w.count('"') % 2) or (tail == "”" and w.count("”") > w.count("“")) \
+            or (tail == "’" and "‘" not in w) \
+            or (tail == "'" and not re.search(r"(?:^|\s)'\s?\w", w)):
+        w = w[:-1].rstrip()
+    return w
 
 
 def size(w: str, lang: str) -> int:
@@ -233,6 +256,7 @@ def windows(text: str, layout: str, lang: str, source: str = "") -> list[str]:
             if size(joiner.join(cur), lang) >= lo:
                 out.append(joiner.join(cur))
                 cur = []
+    out = [unquote(w, lang) for w in out]
     return [w for w in out if lo <= size(w, lang) <= hi and clean_enough(w, lang, source)]
 
 
