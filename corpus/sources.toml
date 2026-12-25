@@ -1282,6 +1282,26 @@ pid = "822989"
 frames = [4, 5]
 
 [[source]]
+id = "ja-goeika"
+language = "ja"
+tradition = "Buddhism"
+branch = "pilgrimage"
+title = "御詠歌 (pilgrims' hymns): 四国八十八ケ所, 西国三十三所"
+by = "traditional; 藤井留次郎 (publisher)"
+year = "ed. 1916"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/921110"
+notes = "A pilgrim's service book, all in hiragana: the opening service (懺悔文, 三帰, 十善戒, 光明真言 and others), the waka sung at each temple of the Shikoku and Saikoku pilgrimages, and the 賽の河原地蔵和讃. OCR from the National Diet Library. The temple numbers and names are left out."
+ndl_verse = true   # a poem, or half of one, to a column
+kunoji = true
+drop = ['^●?[一二三四五六七八九十百]*番.*$',   # 二十七番こうのみね十一めんかんおん: a temple's number, name and image
+        '^[一二三四五六七八九十]+$']
+[[source.ndl]]
+pid = "921110"
+frames = [2, 40]   # frame 41 scans frame 40 again
+end = '露光量違い'   # the library's note on the rescan, then the colophon
+
+[[source]]
 id = "ja-dhammapada-ogiwara"
 language = "ja"
 tradition = "Buddhism"
@@ -1406,6 +1426,26 @@ drop = ['^\d+:\d+$', '^『?w:.*$']
 pages = ["詩篇(文語訳)"]
 
 [[source]]
+id = "ja-prophets-meiji"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant"
+title = "預言書 (the Latter Prophets: Isaiah, Jeremiah, Ezekiel and the Twelve), 文語訳 Meiji version"
+by = "明治元訳 translation committee (J. C. Hepburn, S. R. Brown, G. F. Verbeck, 松山高吉 and others)"
+year = "1887"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/明治元訳旧約聖書"
+notes = "The same books as the English Prophets (JPS 1917), in the Meiji Bible that also gives the corpus its Psalms. Much of it is God speaking as われ through the prophet. The whole of each book, narrative included, except Isaiah 1 and Isaiah 55:8: on Wikisource these are the modern 新共同訳 (1987), still in copyright, not the Meiji text, and they are left out."
+cut = [['^第1章\n+1:1\n+アモツの子イザヤが、ユダとエルサレムについて見た幻', '^第2章$']]   # Isaiah 1: 新共同訳
+drop = ['^\d+:\d+$', '^『?w:.*$',
+        '^わたしの思いは、あなたたちの思いと異なり.*$']   # Isaiah 55:8: 新共同訳
+replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
+[source.wikisource]
+pages = ["イザヤ書 (文語訳)", "ヱレミヤ記(文語訳)", "エゼキエル書(文語訳)", "ホセア書(文語訳)", "ヨエル書(文語訳)",
+         "アモス書(文語訳)", "オバデヤ書 (文語訳)", "ヨナ書(文語訳)", "ミカ書(文語訳)", "ナホム書 (文語訳)",
+         "ハバクク書 (文語訳)", "ゼパニヤ書 (文語訳)", "ハガイ書 (文語訳)", "ゼカリヤ書 (文語訳)", "マラキ書 (文語訳)"]
+
+[[source]]
 id = "ja-hymns"
 language = "ja"
 tradition = "Christianity"
@@ -1465,6 +1505,81 @@ drop = [
 pid = "815878"
 frames = [5, 36]
 end = '天理.?祝詞文集下卷終'
+
+[[source]]
+id = "ja-ofudesaki"
+language = "ja"
+tradition = "Tenrikyo"
+branch = ""
+title = "おふでさき (Ofudesaki, the Tip of the Divine Writing-brush)"
+by = "中山みき Nakayama Miki; 天理教教義及史料集成部 (ed.)"
+year = "1869–1882; ed. 1929"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/1030406"
+notes = "The 1,711 waka in which God, as 神 and as 月日, speaks in the first person through Nakayama Miki, one to a line. OCR from the National Diet Library. Her dated notes (明治七年四月, 七十七才老女), the part numbers and about 20 waka the OCR read only in part are left out."
+kunoji = true
+ndl_verse = true   # a poem, or half of one, to a column
+drop = ['^.{1,19}$']   # whole waka run 25 characters or more: what is shorter is a date, a part number, a rule or a fragment
+[[source.ndl]]
+pid = "1030406"
+frames = [7, 118]
+end = '昭和四年三月廿二日印刷'   # the colophon
+
+[[source]]
+id = "ja-osashizu"
+language = "ja"
+tradition = "Tenrikyo"
+branch = ""
+title = "おさしづ (Osashizu, the Divine Directions), 明治19–40"
+by = "飯降伊蔵 Iburi Izō; 天理教同志会 (ed.), おさしづ全集"
+year = "1886–1907; ed. 1927–1928"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/1101507"
+notes = "God's answers, spoken through Iburi Izō, to the questions of believers, recorded as they were given, 1886–1907; 1900 (明治33) is not among the digitised volumes. Each answer is printed below a record of the occasion: the date, who asked and what. The records are left out, by their position on the page (see ndl_page_text in tools/build.py); a few that the OCR set out of place remain. OCR from the National Diet Library."
+kunoji = true
+drop = ['[御お]さしづ\(明治[^)\n]{0,16}\)(?:目次)?終?',   # each year's title and end mark
+        '^明治[^\n]{1,6}年$']
+ndl_inset = 2.5   # the record of each question is printed inset above the answer
+replace = [['△', '']]   # what is left of a record's mark
+[[source.ndl]]
+pid = "1101507"
+frames = [22, 159]
+end = '[御お]さしづ\(明治二十二年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1023106"
+frames = [15, 148]
+end = '[御お]さしづ\(明治二十三年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1104430"
+frames = [22, 154]
+[[source.ndl]]
+pid = "1103140"
+frames = [25, 180]
+end = '[御お]さしづ\(明治二十六年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1101462"
+frames = [19, 173]
+end = '[御お]さしづ\(明治二十八年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1102816"
+frames = [16, 120]
+end = '[御お]さしづ\(明治三十年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1101977"
+frames = [17, 165]
+end = '[御お]さしづ\(明治三十一年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1101371"
+frames = [22, 148]
+end = '[御お]さしづ\(明治三十二年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1104767"
+frames = [22, 173]
+end = '[御お]さしづ\(明治三十七年\)終'   # the volume's last year; the colophon follows
+[[source.ndl]]
+pid = "1104423"
+frames = [23, 143]
+end = '[御お]さしづ\(明治四十年\)終'   # the volume's last year; the colophon follows
 
 # ------------------------------------------------------------------- Taoism
 

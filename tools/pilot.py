@@ -7,13 +7,22 @@ a plain script (参拝者：… 神：…), the instruct model its own chat form
 reply was divine or sage speech taken from the corpus (the Qur'an, Krishna's lines in the Gita, the
 Mikagura-uta, the Dhammapada, the Tao Te Ching). The second round adds replies written by shinkyou's
 oracle and kept by the artist, one per question (--written, see tools/draft.py), and the scriptures'
-own question-and-answer pairs (--dialogues). No reply may name a religion (tools/names.py), and
-every reply must be in the god's own voice (tools/voice.py).
+own question-and-answer pairs (--dialogues). The written replies taught the model their writer's
+stock of images, so the third round drops them: every reply is verbatim scripture again, from a
+wider pool of divine speech, matched to each question by meaning instead of by keyword (match).
+No reply may name a religion (tools/names.py), and every reply must be in the god's own voice
+(tools/voice.py).
 
     python tools/pilot.py passages --model MODEL      # cut replies from the corpus, score their OCR
     python tools/pilot.py data --base B --instruct I  # write both training sets and LoRA configs
     python tools/pilot.py --out pilot/out/round2 data --base B --instruct I --replies 1 \
         --written pilot/written.csv --dialogues --adapters ~/models/adyton-pilot/round2   # round 2
+    python tools/pilot.py --passages pilot/out/round3/passages.jsonl passages --model B  # round 3:
+    python tools/pilot.py --out pilot/out/round3 --passages pilot/out/round3/passages.jsonl \
+        match --model B                               # rank passages for each question by meaning
+    python tools/pilot.py --out pilot/out/round3 --passages pilot/out/round3/passages.jsonl \
+        data --base B --instruct I --matches pilot/out/round3/matches.jsonl --dialogues \
+        --adapters ~/models/adyton-pilot/round3
     python tools/pilot.py train pilot/out/lora-base.yaml       # train each arm (see TRAIN_ENV);
     python tools/pilot.py train pilot/out/lora-instruct.yaml   # rerun after a crash to resume
     python tools/pilot.py sample --arm base --model B --adapter A   # replies to the eval questions
@@ -22,7 +31,7 @@ every reply must be in the god's own voice (tools/voice.py).
     python tools/pilot.py checks --model I [--adapter A]   # does it still follow plain instructions?
 
 The seekers' questions are in pilot/questions.tsv. Output goes to pilot/out/ (not in git), or to
---out; the passages are always read from pilot/out/passages.jsonl.
+--out; the passages are read from pilot/out/passages.jsonl (rounds 1 and 2), or from --passages.
 Needs mlx-lm.
 """
 
@@ -53,7 +62,12 @@ SOURCES = {
            ("ja-mikagura-uta", "song", None), ("ja-dhammapada-ogiwara", "prose", None),
            ("ja-laozi-inoue", "prose", None)],
     "en": [("quran-pickthall", "prose", None), ("bhagavad-gita-arnold", "verse", "gita-en"),
-           ("dhammapada-sujato", "prose", None), ("tao-te-ching-legge", "prose", None)],
+           ("dhammapada-sujato", "prose", None), ("tao-te-ching-legge", "prose", None),
+           # from round 3: oracles, prophecy and revelation, where a god speaks to a person
+           ("prophets-jps-1917", "prose", None), ("ishtar-oracles-esarhaddon", "prose", None),
+           ("greek-oracles-paton", "prose", None), ("sibylline-oracles-jewish", "verse", None),
+           ("sibylline-oracles-christian", "verse", None), ("hermetica-mead", "prose", None),
+           ("code-of-handsome-lake", "prose", None)],
 }
 # share of each source's passages kept, cleanest (lowest bits per character) first: the OCR
 # sources lose more, Sakamoto's Qur'an most (its 30% line is where misread kana start to show)
@@ -127,11 +141,25 @@ def tidy(s: str, lang: str) -> str:
     return s.strip()
 
 
-def clean_enough(w: str, lang: str) -> bool:
+# Sources whose OCR misreads a small verse number as a numeral at a sentence's start (五さて, 九答へん)
+# once the numbers of two or three digits are gone. Elsewhere a sentence may begin with one (一切, 五色)
+VERSE_RESIDUE = {"ja-quran-sakamoto"}
+
+
+def clean_enough(w: str, lang: str, source: str = "") -> bool:
     if lang == "ja":
         if re.search(r"[A-Za-z0-9０-９〓□■�?？@#;]", w):
             return False
-    elif re.search(r"\d|\[|\]", w):
+        # misread verse numbers as a kana or two (ヌズされど, ルヒ然れども, 、ニ。), and a window
+        # that starts mid-sentence
+        if re.search(r"(?:^|[。、」』])[ァ-ヺ]{1,2}(?=[ぁ-ゖ一-龥々])|[、。][ァ-ヺ]{1,2}。|^[、。，．・）」』]", w):
+            return False
+        if source in VERSE_RESIDUE and re.search(r"(?:^|[。」』])[一二三四五六七八九十]", w):
+            return False
+    elif re.search(r"\d|\[|\]|\*", w):  # * * *: a gap in the tablet
+        return False
+    # a sentence cut in two: the splitter ends one at Pickthall's "for lo!", mid-sentence
+    elif re.match(r"[\"'“‘(]?[a-z]", w) or re.search(r"\b[Ll]o!$", w):
         return False
     pairs = ["「」", "『』", "“”"] if lang == "ja" else ["“”"]
     return all(w.count(a) == w.count(b) for a, b in pairs)
@@ -177,8 +205,11 @@ def sentences(lines: list[str], layout: str, lang: str, cont: bool) -> tuple[lis
     return (units[1:] if cont else units), runs_on
 
 
-def windows(text: str, layout: str, lang: str) -> list[str]:
-    """Non-overlapping runs of whole sentences (or verses) within the length limits."""
+def windows(text: str, layout: str, lang: str, source: str = "") -> list[str]:
+    """Non-overlapping runs of whole sentences (or verses) within the length limits. A sentence that
+    names a religion ends a run and is left out, so "Fear not, Esarhaddon, I am Ishtar of Arbela"
+    does not cost the oracle the sentences around it (round 3 on; earlier rounds' passages dropped
+    a whole window with a name in it)."""
     lo, hi = LENGTH[lang]
     if layout == "song":
         paras = re.split(HEADING, text, flags=re.M)[::3]  # re.split also returns HEADING's two groups
@@ -193,13 +224,16 @@ def windows(text: str, layout: str, lang: str) -> list[str]:
             if lang == "ja" and size(u, lang) < 4:  # mostly OCR shards (た。); start afresh after one
                 cur = []
                 continue
+            if named(u, lang):
+                cur = []
+                continue
             if cur and size(joiner.join(cur + [u]), lang) > hi:
                 cur = []  # what is left is too short to stand alone
             cur.append(u)
             if size(joiner.join(cur), lang) >= lo:
                 out.append(joiner.join(cur))
                 cur = []
-    return [w for w in out if lo <= size(w, lang) <= hi and clean_enough(w, lang)]
+    return [w for w in out if lo <= size(w, lang) <= hi and clean_enough(w, lang, source)]
 
 
 def cmd_passages(args):
@@ -219,7 +253,7 @@ def cmd_passages(args):
             if only and sid not in only:
                 continue
             path = next(CLEAN.glob(f"{lang}/*/{sid}.txt"))
-            for w in windows(god_lines(path.read_text(encoding="utf-8"), who), layout, lang):
+            for w in windows(god_lines(path.read_text(encoding="utf-8"), who), layout, lang, sid):
                 topics = [t for t, rx in TOPICS[lang].items() if re.search(rx, w, re.I)]
                 rows.append({"lang": lang, "source": sid, "text": w, "topics": topics})
     print(f"{len(rows)} passages; scoring them with the model", file=sys.stderr)
@@ -237,7 +271,7 @@ def cmd_passages(args):
         if b // args.batch % 50 == 0:
             print(f"  {b}/{len(rows)}", file=sys.stderr)
     rows = [{k: v for k, v in r.items() if k not in ("id", "keep")} for r in old] + rows
-    OUT.mkdir(parents=True, exist_ok=True)
+    PASSAGES.parent.mkdir(parents=True, exist_ok=True)
     with open(PASSAGES, "w", encoding="utf-8") as f:
         for i, r in enumerate(rows):
             f.write(json.dumps({"id": i, **r}, ensure_ascii=False) + "\n")
@@ -258,6 +292,113 @@ def mark_kept(rows: list[dict]) -> list[dict]:
         xs = by_source[r["source"]]
         r["keep"] = r["bpc"] <= xs[max(0, int(len(xs) * KEEP.get(r["source"], KEEP_REST)) - 1)]
     return rows
+
+
+def pool(rows: list[dict]) -> list[dict]:
+    """The passages a reply may be. A reply that names a religion (Allah, 比丘, the Tao) teaches the
+    model to name one: the god of the series speaks for none; and it speaks as I to the seeker, never
+    of God in the third person or as a person at prayer (blind ratings, December 2026)."""
+    return [p for p in mark_kept(rows) if p["keep"] and clean_enough(p["text"], p["lang"], p["source"])
+            and not named(p["text"], p["lang"]) and keeps(p["text"], p["lang"])]
+
+
+# --- match --------------------------------------------------------------------------------
+
+# a sentence's meaning as the model's last hidden state after a "means in one word" prompt
+# (PromptEOL, Jiang et al. 2023): a usable embedding from a model never trained to give one
+EOL = {"en": ('This sentence : "', '" means in one word:"'), "ja": ("この文：「", "」を一言で言うと：「")}
+
+
+def cmd_match(args):
+    """Rank the passages for each training question by how well they answer it. A first pass keeps
+    the --first passages nearest the question in meaning. The model then scores each of those by how
+    much more likely the passage becomes as the god's reply to this question than as a reply to no
+    question: pointwise mutual information, per token of the passage. The words are scripture's,
+    and the model's own reading, not anyone's taste, decides which answers what."""
+    import mlx.core as mx
+    import mlx.nn as nn
+    from mlx_lm import load
+
+    model, tok = load(str(Path(args.model).expanduser()))
+    passages = pool([json.loads(l) for l in open(PASSAGES, encoding="utf-8")])
+
+    def by_length(seqs):
+        order = sorted(range(len(seqs)), key=lambda i: len(seqs[i]))
+        return [order[b:b + args.batch] for b in range(0, len(order), args.batch)]
+
+    def embed(texts, lang):
+        a, b = EOL[lang]
+        seqs = [tok.encode(a + t + b) for t in texts]
+        out = [None] * len(seqs)
+        for idx in by_length(seqs):
+            width = max(len(seqs[i]) for i in idx)
+            h = model.model(mx.array([seqs[i] + [0] * (width - len(seqs[i])) for i in idx]))
+            v = h[mx.arange(len(idx)), mx.array([len(seqs[i]) - 1 for i in idx])].astype(mx.float32)
+            mx.eval(v)
+            for k, i in enumerate(idx):
+                out[i] = v[k]
+        # centred: the raw vectors share one direction, so a few passages come out nearest to every
+        # question (one was in all 120 Japanese top fives); questions and passages each lose their
+        # own mean, as modern questions and old scripture sit apart. The last layer, centred, also
+        # agreed best with the topic tags of layers 16 to 32 (December 2026)
+        v = mx.stack(out)
+        v = v - v.mean(axis=0)
+        return v / mx.linalg.norm(v, axis=-1, keepdims=True)
+
+    def logprob(pairs):
+        """log P(text | prefix) summed over the text's tokens, and how many tokens that is."""
+        seqs, starts = [], []
+        for pre, text in pairs:
+            full, head = tok.encode(pre + text), tok.encode(pre)
+            k = 0
+            while k < min(len(full), len(head)) and full[k] == head[k]:
+                k += 1
+            seqs.append(full)
+            starts.append(k)
+        out = [0.0] * len(seqs)
+        for n, idx in enumerate(by_length(seqs)):
+            width = max(len(seqs[i]) for i in idx)
+            x = mx.array([seqs[i] + [0] * (width - len(seqs[i])) for i in idx])
+            # the logits at t predict token t + 1: count only the text's tokens
+            mask = mx.array([[1 if starts[i] <= t + 1 < len(seqs[i]) else 0 for t in range(width - 1)] for i in idx])
+            ce = nn.losses.cross_entropy(model(x[:, :-1]), x[:, 1:], reduction="none")
+            for i, nll in zip(idx, (ce * mask).sum(axis=1).tolist()):
+                out[i] = -nll
+            if n % 50 == 0:
+                print(f"    {n * args.batch}/{len(seqs)}", file=sys.stderr)
+        return out, [len(s) - k for s, k in zip(seqs, starts)]
+
+    rows = []
+    for lang in ("ja", "en"):
+        ps = [p for p in passages if p["lang"] == lang]
+        qs = [q for q in questions("train") if q["lang"] == lang]
+        print(f"{lang}: {len(ps)} passages, {len(qs)} questions; embedding", file=sys.stderr)
+        sim = embed([q["q"] for q in qs], lang) @ embed([p["text"] for p in ps], lang).T
+        near = mx.argsort(-sim, axis=1)[:, :args.first].tolist()
+        sim = sim.tolist()
+        cand = sorted({j for row in near for j in row})
+        print(f"{lang}: scoring {len(cand)} passages alone", file=sys.stderr)
+        alone, ntok = logprob([(base_prompt(lang, ""), ps[j]["text"]) for j in cand])
+        alone, ntok = dict(zip(cand, alone)), dict(zip(cand, ntok))
+        pairs = [(qi, j) for qi, row in enumerate(near) for j in row]
+        print(f"{lang}: scoring {len(pairs)} passages as replies", file=sys.stderr)
+        cond, _ = logprob([(base_prompt(lang, qs[qi]["q"]), ps[j]["text"]) for qi, j in pairs])
+        scored = defaultdict(list)
+        for (qi, j), c in zip(pairs, cond):
+            scored[qi].append(((c - alone[j]) / max(1, ntok[j]), j))
+        for qi, q in enumerate(qs):
+            rows.append({"lang": lang, "topic": q["topic"], "q": q["q"], "candidates": [
+                {"id": ps[j]["id"], "source": ps[j]["source"], "pmi": round(s, 4), "cos": round(sim[qi][j], 4)}
+                for s, j in sorted(scored[qi], reverse=True)]})
+    OUT.mkdir(parents=True, exist_ok=True)
+    with open(OUT / "matches.jsonl", "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    text = {p["id"]: p["text"] for p in passages}
+    for r in rows[::12]:
+        c = r["candidates"][0]
+        print(f"\n{r['q']}\n  -> [{c['source']} {c['pmi']:+.2f}] {text[c['id']][:160]}")
+    print(f"\nwrote {OUT / 'matches.jsonl'}")
 
 
 # --- data ---------------------------------------------------------------------------------
@@ -288,20 +429,30 @@ def cmd_data(args):
 
     rng = random.Random(args.seed)
     tok = load_tokenizer(Path(args.chat_tokenizer or args.instruct).expanduser())
-    passages = mark_kept([json.loads(l) for l in open(PASSAGES, encoding="utf-8")])
-    # a reply that names a religion (Allah, 比丘, the Tao) teaches the model to name one: the god of
-    # the series speaks for none; and it speaks as I to the seeker, never of God in the third person
-    # or as a person at prayer (blind ratings, December 2026)
-    passages = [p for p in passages if p["keep"] and not named(p["text"], p["lang"]) and keeps(p["text"], p["lang"])]
+    passages = pool([json.loads(l) for l in open(PASSAGES, encoding="utf-8")])
     for p in passages:  # tag again, so TOPICS can change without rescoring
         p["topics"] = [t for t, rx in TOPICS[p["lang"]].items() if re.search(rx, p["text"], re.I)]
     used, pairs = set(), []
-    for item in questions("train"):
+    if args.matches:  # round 3: by meaning (see match). Of the --top best for a question, the one
+        # whose source has served least so far, so the Qur'an's thousands of verses do not drown
+        # the rest; no passage serves two questions
+        by_id, served = {p["id"]: p for p in passages}, Counter()
+        for m in map(json.loads, open(ROOT / args.matches, encoding="utf-8")):
+            for _ in range(args.replies):
+                top = [c for c in m["candidates"] if c["id"] in by_id and c["id"] not in used][:args.top]
+                if not top:
+                    break
+                c = min(top, key=lambda c: (served[c["source"]], -c["pmi"]))
+                used.add(c["id"])
+                served[c["source"]] += 1
+                pairs.append({"lang": m["lang"], "topic": m["topic"], "q": m["q"], "a": by_id[c["id"]]["text"],
+                              "source": c["source"], "kind": "quoted", "pmi": c["pmi"]})
+    for item in questions("train") if not args.matches else []:
         for _ in range(args.replies):
             # a source first, evenly among those with a passage on the topic, so the Qur'an's
             # thousands of verses do not drown the rest; then one of that source's cleaner passages
-            pool = [p for p in passages if p["lang"] == item["lang"] and p["id"] not in used]
-            fit = [p for p in pool if item["topic"] in p["topics"]] or pool
+            free = [p for p in passages if p["lang"] == item["lang"] and p["id"] not in used]
+            fit = [p for p in free if item["topic"] in p["topics"]] or free
             source = rng.choice(sorted({p["source"] for p in fit}))
             cands = sorted((p for p in fit if p["source"] == source), key=lambda p: p["bpc"])
             p = rng.choice(cands[:max(4, len(cands) // 2)])
@@ -320,7 +471,9 @@ def cmd_data(args):
                               "source": r["model"], "kind": "written"})
     if args.dialogues:  # the scriptures' own questions and answers, held to the same rules
         for d in map(json.loads, open(DIALOGUES, encoding="utf-8")):
-            if not d["noisy"] and not d["names"] and keeps(d["answer"], d["language"]):
+            # named() again: corpus/names.toml may have grown since dialogues.jsonl was written
+            if not d["noisy"] and not d["names"] and not named(d["answer"], d["language"]) \
+                    and keeps(d["answer"], d["language"]):
                 pairs.append({"lang": d["language"], "topic": "", "q": d["question"], "a": d["answer"],
                               "source": d["source"], "kind": "dialogue"})
 
@@ -544,10 +697,16 @@ def cmd_sheet(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--out", default="pilot/out", help="where this round's files go (default %(default)s)")
+    ap.add_argument("--passages", default="pilot/out/passages.jsonl",
+                    help="the scored passages, written by passages and read by match and data (default %(default)s)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("passages")
     p.add_argument("--model", required=True)
     p.add_argument("--sources", help="comma-separated: rescore only these, keep the rest of the last run")
+    p.add_argument("--batch", type=int, default=16)
+    p = sub.add_parser("match")
+    p.add_argument("--model", required=True, help="the base model (4-bit MLX)")
+    p.add_argument("--first", type=int, default=40, help="passages nearest in meaning kept for scoring")
     p.add_argument("--batch", type=int, default=16)
     p = sub.add_parser("data")
     p.add_argument("--base", required=True, help="the base model to train (4-bit MLX)")
@@ -556,6 +715,8 @@ def main():
     p.add_argument("--adapters", default="~/models/adyton-pilot")
     p.add_argument("--mix", default="mix")
     p.add_argument("--replies", type=int, default=2, help="quoted replies paired with each question")
+    p.add_argument("--matches", help="choose the quoted replies by meaning, from this file (written by match)")
+    p.add_argument("--top", type=int, default=5, help="with --matches: best passages to balance sources among")
     p.add_argument("--written", help="a sheet of written replies (tools/draft.py); the kept ones are used")
     p.add_argument("--written-per", type=int, default=1, help="kept written replies used per question (default 1)")
     p.add_argument("--dialogues", action="store_true", help="add the usable pairs in corpus/dialogues.jsonl")
@@ -587,10 +748,11 @@ def main():
     p = sub.add_parser("sheet")
     p.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
-    global OUT
+    global OUT, PASSAGES
     OUT = (ROOT / args.out).resolve()
-    {"passages": cmd_passages, "data": cmd_data, "train": cmd_train, "sample": cmd_sample,
-     "checks": cmd_checks, "sheet": cmd_sheet}[args.cmd](args)
+    PASSAGES = (ROOT / args.passages).resolve()
+    {"passages": cmd_passages, "match": cmd_match, "data": cmd_data, "train": cmd_train,
+     "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet}[args.cmd](args)
 
 
 if __name__ == "__main__":

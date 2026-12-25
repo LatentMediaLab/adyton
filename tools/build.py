@@ -564,13 +564,24 @@ def from_aozora(src: dict, raw: Path) -> str:
     return t
 
 
-def ndl_page_text(page: dict, drop_horizontal: bool = False) -> str:
+def ndl_page_text(page: dict, drop_horizontal: bool = False, verse: bool = False, inset: float = 0.0,
+                  state: dict | None = None) -> str:
     """One scanned page of vertical Japanese: keep body-size lines (dropping furigana,
     running heads, page numbers and small-print notes, which are narrower), read the
     columns right to left, and start a paragraph where a column is indented.
 
     drop_horizontal also drops lines boxed wider than tall: on a page of vertical text
-    those are captions and text the OCR imagined in illustrations."""
+    those are captions and text the OCR imagined in illustrations.
+
+    verse is for books that print a poem, or half of one, to a column (おふでさき, 御詠歌):
+    each column is a line, a column that starts at the top begins a new poem, and an
+    indented one continues it.
+
+    inset drops the record of each question in the おさしづ, which is printed inset above
+    the answer, and starts a paragraph where it was. A record starts at a column marked △
+    (the OCR sometimes boxes the mark apart) and runs on while the columns stay inset by
+    more than 2 line widths, across pages too (state carries that); a column set in from
+    both the top and the bottom by more than inset line widths is a record as well."""
     lines = json.loads(page["coordjson"]) if page.get("coordjson") else []
     if drop_horizontal:
         lines = [l for l in lines if l["xmax"] - l["xmin"] <= 1.5 * (l["ymax"] - l["ymin"])]
@@ -579,7 +590,9 @@ def ndl_page_text(page: dict, drop_horizontal: bool = False) -> str:
         return ""
     w = statistics.median(widths)
     body = [l for l in lines if l["xmax"] - l["xmin"] >= 0.78 * w]
-    top = min(l["ymin"] for l in body)
+    top, bottom = min(l["ymin"] for l in body), max(l["ymax"] for l in body)
+    marks = [l for l in lines if l["contenttext"].strip() == "△"]
+    state = {} if state is None else state
     body.sort(key=lambda l: -(l["xmin"] + l["xmax"]) / 2)
     cols: list[tuple[float, list[dict]]] = []
     for l in body:
@@ -588,16 +601,29 @@ def ndl_page_text(page: dict, drop_horizontal: bool = False) -> str:
             cols[-1][1].append(l)
         else:
             cols.append((cx, [l]))
-    out = []
-    for _, col in cols:
+    out, broke = [], False
+    for cx, col in cols:
         col.sort(key=lambda l: l["ymin"])
         kept = []
         for l in col:  # the OCR sometimes boxes the same stretch twice
             if kept and kept[-1]["ymax"] - l["ymin"] > 0.5 * (l["ymax"] - l["ymin"]):
                 continue
             kept.append(l)
-        indent = kept[0]["ymin"] - top > 0.6 * w
-        out.append(("\n\n" if indent else "") + "".join(l["contenttext"] for l in kept))
+        if inset:
+            off = (kept[0]["ymin"] - top) / w
+            marked = kept[0]["contenttext"].startswith("△") or any(
+                abs((m["xmin"] + m["xmax"]) / 2 - cx) < 0.6 * w and m["ymin"] < kept[0]["ymin"] + w for m in marks)
+            if marked or (state.get("record") and off > 2) or (off > inset and bottom - kept[-1]["ymax"] > inset * w):
+                state["record"] = broke = True
+                continue
+            state["record"] = False
+        indent = kept[0]["ymin"] - top > 0.6 * w or broke
+        broke = False
+        text = "".join(l["contenttext"] for l in kept)
+        if verse:
+            out.append(("\n" if indent else "\n\n") + text)
+        else:
+            out.append(("\n\n" if indent else "") + text)
     return "".join(out)
 
 
@@ -609,7 +635,9 @@ def from_ndl(src: dict, raw: Path) -> str:
         skip = set(vol.get("skip", []))  # frames scanned twice
         pages = sorted((p for p in d["list"] if a <= p["page"] <= b and p["page"] not in skip),
                        key=lambda p: p["page"])
-        vt = "".join(ndl_page_text(p, src.get("drop_horizontal", False)) for p in pages)
+        state: dict = {}  # carries a record of the おさしづ over a page break (see ndl_page_text)
+        vt = "".join(ndl_page_text(p, src.get("drop_horizontal", False), src.get("ndl_verse", False),
+                                   src.get("ndl_inset", 0.0), state) for p in pages)
         if "end" in vol:  # e.g. コーラン經上終: the work ends partway down its last frame
             m = re.search(vol["end"], vt)
             if not m:

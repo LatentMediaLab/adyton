@@ -17,12 +17,20 @@ gods = [
   "Haoma", "Verethraghna", "Anahita", "Osiris", "Isis", "Horus", "Anubis", "Thoth", "Amen-Ra", "Zeus",
   "Apollo", "Athena", "Hermes", "Demeter", "Dionysus", "Aphrodite", "Amaterasu", "Izanagi", "Izanami",
   "Susanowo", "Waheguru", "Kwan-shi-yin", "Kannon", "Amida", "Amitabha",
+  # the oracles, prophecy and revelation added for round 3 of the pilot
+  "Ishtar", "Istar", "Asshur", "Ashur", "Bel", "Belit", "Nabu", "Shamash", "Marduk", "Ninlil", "Phoebus",
+  "Ares", "Poseidon", "Hephaestus", "Hera", "Rhea", "Cronos", "Hades", "Persephone", "Artemis", "Pallas",
+  "Heracles", "Man-Shepherd", "Poemandres", "Pimander", "Trismegistus",
 ]
 people = [
   "Muhammad", "Mohammed", "Moses", "Abraham", "Noah", "David", "Solomon", "Mary", "Zachariah", "Elijah",
   "Buddha", "Gautama", "Tathagata", "Bodhisattva", "Subhuti", "Arjuna", "Kesava", "Pritha", "Kunti",
   "Bharata", "Nanak", "Mahavira", "Zarathushtra", "Zoroaster", "Spitama", "Laozi", "Lao-tzu", "Confucius",
   "Nachiketas", "Yama", "Shinran",
+  "Esarhaddon", "Jeremiah", "Isaiah", "Ezekiel", "Hosea", "Jonah", "Micah", "Jacob", "Zedekiah", "Hezekiah",
+  "Nebuchadrezzar", "Nebuchadnezzar", "Ishmael", "Gedaliah", "Nethaniah", "Ahikam", "Cecrops", "Minos",
+  "Lycurgus", "Croesus", "Agamemnon", "Sibyl", "Tat", "Handsome Lake", "Ganio'dai'io'", "Ganiodai'io'",
+  "Gaiant'waka", "Taa'wonyas",
 ]
 religions = [
   "Islam", "Muslim", "Muslims", "Christian", "Christians", "Christianity", "Hindu", "Hindus", "Hinduism",
@@ -32,15 +40,25 @@ religions = [
 scriptures = [
   "Koran", "Quran", "Qur'an", "Veda", "Vedas", "Vedic", "Upanishad", "Upanishads", "Gita", "Torah",
   "Gospel", "Bible", "Psalter", "Sutra", "Sutras", "Avesta", "Gathas", "Shastras", "Granth",
+  "Gai'wiio'", "Gai'wiio",
 ]
 roles = [
   "Brahmin", "Brahmins", "Brahmana", "bhikkhu", "bhikkhus", "Sangha", "Levite", "Levites", "rabbi", "imam",
   "Messiah", "apostle", "apostles",
 ]
-places = ["Israel", "Zion", "Jerusalem", "Mecca", "Sinai", "Kurukshetra", "Shravasti", "Benares"]
+places = ["Israel", "Zion", "Jerusalem", "Mecca", "Sinai", "Kurukshetra", "Shravasti", "Benares", "Delphi",
+          "Olympus", "Honon'diont"]
+# the peoples and places the oracles and prophets address: a reply that names them speaks to its
+# first hearers, not to the seeker
+ancient = [
+  "Judah", "Ephraim", "Samaria", "Babylon", "Chaldeans", "Assyria", "Assyrians", "Egypt", "Moab", "Edom",
+  "Ammon", "Damascus", "Tyre", "Sidon", "Philistines", "Lebanon", "Arbela", "Nineveh", "Arcadia", "Delos",
+  "Sparta", "Lacedaemon", "Argos", "Hellas", "Greeks", "Rome", "Romans", "Italy", "Persians", "Medes",
+  "Phrygia", "Hebrews", "Seneca", "Onondaga", "Iroquois", "Allegany", "Tonawanda",
+]
 terms = [
   "Brahman", "Brahmic", "Dharma", "Dhamma", "Nirvana", "Nibbana", "Yog", "Yoga", "Sabbath", "Ramadan",
-  "Baresman", "Amrit", "Om", "Aum",
+  "Baresman", "Amrit", "Om", "Aum", "Logos",
 ]
 
 [ja]
