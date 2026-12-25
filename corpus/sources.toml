@@ -103,11 +103,42 @@ year = "1707"
 license = "Public domain"
 url = "https://www.gutenberg.org/ebooks/13341"
 gutenberg = 13341
+start = '^Hymns\.\n+Book 1\.'
+end = '^AN INDEX$'
+
+[[source]]
+id = "sibylline-oracles-christian"
+tradition = "Christianity"
+branch = "Sibylline Oracles"
+title = "The Sibylline Oracles, the Christian books: 1, 2, 6, 7 and 8"
+by = "Milton S. Terry (tr.)"
+year = "1899"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/The_Sibylline_Oracles_(Terry,_2nd_edition)"
+cut = [['^Book [IVX]+\.$', '^BOOK [IVX]+\.$']]
+drop = ['^BOOK [IVX]+\.\n', '^\.{3,}\n']
+# Wikisource's text keeps OCR misreadings; these follow the 1899 print
+replace = [['^\u2003', '\n'], ['[\[\]]', ''], ['^limitable earth', 'Illimitable earth'],
+           ['\bJonab\b', 'Jonah'], ['\b([Tt])hon\b', '\1hou'], ['\baet\b', 'act'], ['\bannumbered\b', 'unnumbered'],
+           ['\bbills\b', 'hills'], ['\bfaithloss\b', 'faithless'], ['\bforee\b', 'force'], ['\bgroat\b', 'great'],
+           ['\bmagistrato\b', 'magistrate'], ['Son node his', 'Son nods his'], ['\bonee\b', 'once'],
+           ['\boutponr\b', 'outpour'], ['frenzy-smitton', 'frenzy-smitten'], ['\bthrce\b', 'three'],
+           ['many woos\b', 'many woes'], ['they bad a sleepless', 'they had a sleepless'],
+           ['enemy thy band', 'enemy thy hand'], ['Hebrews slow\.', 'Hebrews slew.'],
+           ['^Shalt he a triumph', 'Shalt be a triumph'],
+           ['then shall be all things declare', 'then shall he all things declare'], ['^Shall be fill', 'Shall he fill'],
+           ['^And be shall also wear', 'And he shall also wear'], ['but lot each', 'but let each'],
+           ['Nor autumn he nor', 'Nor autumn be nor'], ['Shall be not ears', 'Shall be nor ears'],
+           ['Of Hades prison', "Of Hades' prison"], ['Shall be as Lord in flesh', 'Shall he as Lord in flesh']]
+notes = "The books written or reworked by Christians (mostly in the 2nd and 3rd centuries AD); 1, 2 and 8 rework Jewish oracles. Book 8 includes a long speech in which God speaks as \"I\" (\"For I alone am God and other God / There is not\"). Terry's notes are left out. Wikisource's transcription keeps some uncorrected OCR misreadings (\"groat\" for great, \"thon\" for thou, \"bills\" for hills); those found are corrected against the 1899 print. Terry's brackets around lines suspected as later additions, and his dotted lines for gaps in the Greek, are removed."
+[source.wikisource]
+prefix = "The Sibylline Oracles (Terry, 2nd edition)/"
+match = "/Book (?:1|2|6|7|8)$"
+skip_classes = ["ws-poem-versenum"]
+
 
 # -------------------------------------------------------------------- Judaism
 
-start = '^Hymns\.\n+Book 1\.'
-end = '^AN INDEX$'
 [[source]]
 id = "siddur-ashkenaz-metsudah"
 tradition = "Judaism"
@@ -177,6 +208,56 @@ title = "Psalms"
 version = "The Holy Scriptures: A New Translation (JPS 1917)"
 chapter_label = "Psalm"
 
+[[source]]
+id = "prophets-jps-1917"
+tradition = "Judaism"
+branch = ""
+title = "The Latter Prophets: Isaiah, Jeremiah, Ezekiel and the Twelve"
+by = "Jewish Publication Society"
+year = "1917"
+license = "Public domain"
+url = "https://www.sefaria.org/texts/Tanakh/Prophets"
+notes = "Read in the synagogue as the haftarah, and much of it God speaking as \"I\" through the prophet (\"Fear thou not, for I am with thee\"). The whole of each book, narrative included."
+[source.sefaria]
+titles = ["Isaiah", "Jeremiah", "Ezekiel", "Hosea", "Joel", "Amos", "Obadiah", "Jonah", "Micah", "Nahum",
+          "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi"]
+version = "The Holy Scriptures: A New Translation (JPS 1917)"
+
+[[source]]
+id = "sibylline-oracles-jewish"
+tradition = "Judaism"
+branch = "Sibylline Oracles"
+title = "The Sibylline Oracles, the Jewish books: 3, 4, 5, 11, 12, 13 and 14"
+by = "Milton S. Terry (tr.)"
+year = "1899"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/The_Sibylline_Oracles_(Terry,_2nd_edition)"
+cut = [['^Book [IVX]+\.$', '^BOOK [IVX]+\.$']]
+drop = ['^BOOK [IVX]+\.\n', '^\.{3,}\n']
+# Wikisource's text keeps OCR misreadings; these follow the 1899 print
+replace = [['^\u2003', '\n'], ['[\[\]]', ''],
+           ['\bAnsonia\b', 'Ausonia'], ['\bArcs\b', 'Ares'], ['\bArics\b', 'Aries'], ['\bCilieian\b', 'Cilician'],
+           ['\bIligh\b', 'High'], ['\bJay waste\b', 'lay waste'], ['\bPencus\b', 'Peneus'], ['\bThiek\b', 'Thick'],
+           ['\b([Tt])hon\b', '\1hou'], ["\\bThraeia's", "Thracia's"], ['\baloue\b', 'alone'], ['\bbebold\b', 'behold'],
+           ['\bbills\b', 'hills'], ['marriage-bod\b', 'marriage-bed'], ['\bburl\b', 'hurl'],
+           ['arrow-burling', 'arrow-hurling'], ['\b[co]arth\b', 'earth'], ['sheep-cating', 'sheep-eating'],
+           ['\bcmpty-', 'empty-'], ['\beaglo\b', 'eagle'], ['\beleft\b', 'cleft'], ['\beoming\b', 'coming'],
+           ['\bhanks\b', 'banks'], ['naked ho shall', 'naked he shall'], ['seen or hoard', 'seen or heard'],
+           ['\bineensed\b', 'incensed'], ['\bmeu\b', 'men'], ['utmost month', 'utmost mouth'], ['\brieh\b', 'rich'],
+           ['shalt sec\b', 'shalt see'], ['\bseion\b', 'scion'], ['hero sprang from', 'hero sprung from'],
+           ['\btrophics\b', 'trophies'], ['and east in the mighty', 'and cast in the mighty'],
+           ['deep shall east,', 'deep shall cast,'], ['Memphis east headlong', 'Memphis cast headlong'],
+           ['laws will be ordain', 'laws will he ordain'], ['shall be last nor', 'shall he last nor'],
+           ['Neither will be be', 'Neither will he be'], ['^And bold the sovereignty', 'And hold the sovereignty'],
+           ['For be was sent', 'For he was sent'], ['shall they bum\b', 'shall they burn'],
+           ['the beads(?=\nOf the assembly)', 'the heads'], ['him; bat images', 'him; but images'],
+           ['Shall ent a', 'Shall cut a'], ['But then, a city firmly', 'But thou, a city firmly']]
+notes = "Prophecy in Greek hexameters put in the mouth of the pagan Sibyl by Jewish writers of Alexandria and elsewhere (from the 2nd century BC into late antiquity), in Terry's blank verse. The Sibyl speaks as one driven by God, her soul \"with a whip smitten from within constrained / To utter forth its message unto all\". Books 9 and 10 do not exist; Terry's notes are left out. Wikisource's transcription keeps some uncorrected OCR misreadings (\"carth\" for earth, \"Arcs\" for Ares, \"bills\" for hills); those found are corrected against the 1899 print. Terry's brackets around lines suspected as later additions, and his dotted lines for gaps in the Greek, are removed."
+[source.wikisource]
+prefix = "The Sibylline Oracles (Terry, 2nd edition)/"
+match = "/Book (?:3|4|5|11|12|13|14)$"
+skip_classes = ["ws-poem-versenum"]
+
 # ---------------------------------------------------------------------- Islam
 
 [[source]]
@@ -203,6 +284,7 @@ by = "Ralph T. H. Griffith (tr.)"
 year = "1896"
 license = "Public domain"
 url = "https://en.wikisource.org/wiki/The_Hymns_of_the_Rigveda"
+unwrap = false  # all verse; joining long lines would run them together
 notes = "Book 10, Hymn 34 is left out: Wikisource editors have reworded it, so it is no longer Griffith's public-domain text. The editorial notes after Book 4, Hymn 27 are removed."
 cut = [
   ['^1 The womb of the rain cloud', '^1\. ALLIED with thee'],      # notes to 4.27
@@ -354,6 +436,15 @@ by = "Max Arthur Macauliffe (tr.)"
 year = "1909"
 license = "Public domain"
 url = "https://en.wikisource.org/wiki/The_Sikh_Religion/Volume_1"
+notes = "Macauliffe's footnotes in the Japji, which the Wikisource text sets among the verses, are removed, and lines broken where the printed page wrapped are rejoined."
+unwrap = false  # verse; the printed-line wraps are joined by the rules below
+drop = ['^\d [A-Z].*\n(?:not believed in by the Sikhs\..*\n)?']   # Macauliffe's footnotes
+replace = [['(?<=[,.;A-Za-z]) [1-5](?= |$)', ''],                    # their marks
+           ['under standeth', 'understandeth'], ['fathom\nable', 'fathomable'],
+           ['(?<=[^\n.;:!?])\n(?=[a-z])', ' '], ['and\nEmperors\.', 'and Emperors.'], ['with\nThee\.', 'with Thee.'],  # printed-line wraps
+           ['(?<=honour\.)\n+(?=By hearing the Name the mind)', '\n'],
+           ['(?<=fixed on God\.)\n+(?=Nanak, the saints)', '\n'], ['(?<=ever happy\.)\n+(?=By hearing the Name sorrow)', '\n'],
+           ["\\b(Guru|God|Creator|men) s\\b", "\\1's"]]
 [source.wikisource]
 pages = ["The Sikh Religion/Volume 1/Japji", "The Sikh Religion/Volume 1/The Rahiras",
          "The Sikh Religion/Volume 1/The Sohila"]
@@ -386,6 +477,7 @@ url = "https://www.avesta.org/visperad/vrsbe.htm"
 urls = ["https://www.avesta.org/visperad/vrsbe.htm"]
 
 skip_classes = ["NOTE"]
+br_paragraph = true  # <BR> ends each verse; the source wraps its lines
 drop = ['^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
         '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$']
 [[source]]
@@ -413,6 +505,7 @@ urls = [
 ]
 
 skip_classes = ["NOTE"]
+br_paragraph = true  # <BR> ends each verse; the source wraps its lines
 drop = ['^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
         '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$',
         # avesta.org's 1995 edition notices, whole paragraphs
@@ -559,6 +652,333 @@ start = '^THE HOMERIC HYMNS\n+I\. TO DIONYSUS \d+'
 end = '^HOMER’S EPIGRAMS'
 drop = ['\(ll\. [\d\-–, ]+\) ?', ' ?(?<=\D)2[5-6]\d\d\b', '^\*( +\*)+ *$']
 notes = "From the Loeb volume Hesiod, the Homeric Hymns and Homerica; the hymns only."
+
+[[source]]
+id = "orphic-hymns-taylor"
+tradition = "Ancient Greek religion"
+branch = "Orphic"
+title = "The Mystical Hymns of Orpheus (the Orphic Hymns, with the incense for each)"
+by = "Thomas Taylor (tr.)"
+year = "1824"
+license = "Public domain"
+url = "https://archive.org/details/mysticalhymnsor00taylgoog"
+urls = ["https://archive.org/download/mysticalhymnsor00taylgoog/mysticalhymnsor00taylgoog_djvu.xml"]
+djvu_pages = [[62, 225]]
+djvu_verse = true
+start = '^Learn, O Mus'
+end = '(?<=And human life to age abundant spare\.\n)'
+# one page of the hymn to Vulcan is torn in the scan: its last eleven lines are lost
+cut = [['^\+, and Stars, light pure$', '^(?=\nGreat Esculapius, skill’d to heal)']]
+drop = ['^As the Primary Cause of Lightning\..*\n', '^Goddess of Memory\.\n', '^ves, in 1us.*\n', ' ympio-? ?ecultly$']
+# misreads, most of them the first word of a hymn, which is set in small capitals
+replace = [['^Learn, O Muszus', 'Learn, O Musæus'], ['^Exnopian', 'Einodian'], ['^O vENERABLE', 'O venerable'],
+           ['^NieuT', 'Night'], ['^O micuty', 'O mighty'], ['^Wit#', 'With'], ['^Strone@', 'Strong'],
+           ['^Eruenia', 'Etherial'], ['^IuLustrious', 'Illustrious'], ['^O royat', 'O royal'], ['^PLuTo', 'Pluto'],
+           ['^O Fatuer', 'O Father'], ['^I cau the', 'I call the'], ['^AERIAL', 'Aerial'], ['^Tetuys', 'Tethys'],
+           ['^O tHov', 'O thou'], ['^Da(?:vau|vuau|uau)ters', 'Daughters'], ['^Daveuter', 'Daughter'],
+           ['^O moruer', 'O mother'], ['^Mortuer', 'Mother'], ['^Baccuus', 'Bacchus'], ['^Learine', 'Leaping'],
+           ['^ONLY-BEGOTTEN', 'Only-begotten'], ['^O powerFut', 'O powerful'], ['^Buiest Peean', 'Blest Pæan'],
+           ['^Dark-ve’p', 'Dark-veil’d'], ['^O mieuty', 'O mighty'], ['^Brass-BEATING', 'Brass-beating'],
+           ['^Tue ', 'The '], ['^O UNIVERSAL', 'O universal'], ['^CrRALIAN', 'Cerealian'], ['^I ca(?:tt|i)\b', 'I call'],
+           ['^CapMEAN', 'Cadmean'], ['^LickniTaN', 'Liknitan'], ['^Nympus', 'Nymphs'], ['^TrerrestriaL', 'Terrestrial'],
+           ['^Heav Ny', 'Heav’nly'], ['^Mucu', 'Much'], ['^O mucu', 'O much'], ['^Tu(?:re|er|es)\b', 'Thee'],
+           ['^O siEssep', 'O blessed'], ['^MaGNANIMovs', 'Magnanimous'], ['^Vocirerous', 'Vociferous'],
+           ['^ApprRoacy', 'Approach'], ['^O nurs’p', 'O nurs’d'], ['^ILLustrious', 'Illustrious'],
+           ['^Sea-BorN', 'Sea-born'], ['^Wipe-coursine', 'Wide-coursing'], ['^Steep, king', 'Sleep, king'],
+           ['bl\\gsts', 'blasts'], ['VA2rious', 'various'], ['prosp’rol\., \\s end', 'prosp’rous end'],
+           ['inclin’d, and bless', 'inclin’d,\nAnd bless'], ['^‘Tis', '’Tis'], ['oppress ‘d', 'oppress’d'], ['^Tis thine, supreme', '’Tis thine, supreme']]
+notes = "The 87 hymns of an Orphic thiasos, each to be sung over its own incense, with the opening invocation to Musæus; Taylor's notes and his appended translations are left out. Read from the scan's word positions: the hymn lines sit above the notes on each page. OCR: expect misread words."
+
+[[source]]
+id = "greek-oracles-paton"
+tradition = "Ancient Greek religion"
+branch = "Oracles"
+title = "Oracles of Apollo and other gods, from the Greek Anthology, Book XIV"
+by = "W. R. Paton (tr.), The Greek Anthology, vol. 5 (Loeb Classical Library)"
+year = "1918"
+license = "Public domain"
+url = "https://archive.org/details/greekanthologyin0005wrtr"
+urls = ["https://archive.org/download/greekanthologyin0005wrtr/greekanthologyin0005wrtr_djvu.xml"]
+djvu_pages = [[58, 58], [74, 100, 2], [122, 122]]   # the English pages only
+keep = [['^34\.—ORACLE', '^63\.—'], ['^65—100\.—', '^101\.—'], ['^102\.—Spoken', '^103\.—'],
+        ['^112\.—Oracle', '^116-146\.—'], ['^148\.—Oracle', '\Z']]
+# headings that the OCR ran into the oracle after them go first, then the rest
+drop = ['^65—100\.—Orac\.eEs 65\.—Oracle given to Homer ', '^77\.—An Oracle cited in the Lives of Theseus \? ',
+        '^80\.—Another 8 ', '^100\.—Oracle given to Menelaus and Alexander ', '^112\.—Oracle given to Croesus of Lydia\? ',
+        '^150\.—Oracle given to Aegeus on his enquiring how to get him Children ', ' 96\.—Another ®',
+        ' ral vioos ev yh\..*$', ' stationed, and the male as Cleomenes\..*$',
+        '^3 From Herodotus vi\. 86\..*\n', '^it\n', '^3 Or, rather, to his father, Telesicles\.\n',
+        '^4 The oracle, which is not cited elsewhere.*\n', '^a 2\n', '^\(Zeus ts speaking to Apollo\)\n',
+        '^\d{2,3}[.,]—.*\n']
+# the first word of each oracle is in small capitals, which the OCR misreads; checked against the page images
+replace = [[' 81\.—Another # ', '\n\n'], ['carried off from\s+Sparta', 'carried off from Sparta'],
+           ['the land of\s+Minos\.', 'the land of Minos.'], ['It lies inside Asia\s+(?:a 2 )?in a circumscribed', 'It lies inside Asia in a circumscribed'], ['fatherland of thy\s+mother', 'fatherland of thy mother'], ['\bata loss', 'at a loss'],
+           ['King of the Medes,\s+then, tender-footed', 'King of the Medes, then, tender-footed'],
+           ['^Tuere(?:E)?\b', 'There'], ['^THERE\b', 'There'], ['^Tu(?:ovu|ou)\b', 'Thou'], ['^Tuy\b', 'Thy'], ['^Finp\b', 'Find'],
+           ['^Latus\b', 'Laius'], ['^Wuen\b', 'When'], ['^Or all soils', 'Of all soils'], ['^Tue\b', 'The'],
+           ['^Te\. Poseidon', 'Tell Poseidon'], ['^B(?:ue|ie)ssep\b', 'Blessed'], ['^Lyp1An\b', 'Lydian'],
+           ['^Ir is\b', 'It is'], ['^Ir thou\b', 'If thou'], ['^Bartvs\b', 'Battus'], ['^Bur\b', 'But'],
+           ['^Eerion\b', 'Eetion'], ['^Anp\b', 'And'], ['^O wretcHeED\b', 'O wretched'], ['^Graucus\b', 'Glaucus'],
+           ['^PaLLtas\b', 'Pallas'], ['^Hatep\b', 'Hated'], ['^YE fools', 'Ye fools'], ['^Lirtine\b', 'Lifting'],
+           ['boys\.!', 'boys.'], ['Arethusa;\?', 'Arethusa;'], ['counsel\]\.', 'counsel.'], ['Megarian city 1 by', 'Megarian city by'],
+           ['head\. \. \.!', 'head. . .'], ['Athenians\.’', 'Athenians.'], ['of ‘Troy', 'of Troy']]
+notes = "The oracles of Book XIV: answers of Apollo through the Pythia at Delphi and at other shrines, and of Zeus and Serapis, many of them also quoted by Herodotus. The arithmetical problems and riddles of the same book are left out, as are the Greek and Paton's notes. Read from the English pages of the scan: expect misread words."
+
+# ------------------------------------------------------------ Mesopotamian
+
+[[source]]
+id = "babylonian-assyrian-hymns"
+tradition = "Mesopotamian religion"
+branch = ""
+title = "Babylonian and Assyrian liturgy: exorcisms, hymns to Istar, Tammuz and the Sun, penitential psalms, charms, the poem of the Seven Evil Spirits"
+by = "A. H. Sayce and H. F. Talbot (tr.), from Records of the Past, in Babylonian and Assyrian Literature, ed. Epiphanius Wilson"
+year = "1874–1881; ed. 1901"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/10887"
+gutenberg = 10887
+filter = "numbered_verse"
+keep = [['^TRANSLATION OF THE EXORCISMS$', '^ACCADIAN HYMN TO ISTAR$'],
+        ['^ACCADIAN HYMN TO ISTAR\n+OBVERSE$', '^ANNALS OF ASSUR'],
+        ['^A PRAYER FOR THE KING$', '^ASSYRIAN TALISMANS AND EXORCISMS'],
+        ['^ANCIENT BABYLONIAN CHARMS\n+COLUMN I$', '^INSCRIPTION OF TIGLATH'],
+        ['^AN ACCADIAN PENITENTIAL PSALM\n+OBVERSE', '^THE BLACK OBELISK'],
+        ['^ACCADIAN POEM ON THE SEVEN EVIL SPIRITS\n+OBVERSE$', '^CHALDEAN HYMNS TO THE SUN$'],
+        ['^CHALDEAN HYMNS TO THE SUN\n+FIRST HYMN$', '^TWO ACCADIAN HYMNS$'],
+        ['^TWO ACCADIAN HYMNS\n+I$', '^ACCADIAN PROVERBS AND SONGS$']]
+drop = ['^(?:OBVERSE|REVERSE)(?: OF TABLET)?$', '^(?:COLUMN|TABLET) [IVXL]+$',
+        '^(?:TRANSLATION OF THE EXORCISMS|ELSEWHERE(?: WE FIND)?)$',
+        '^\((?:These lamentations|And then a prayer|The original text|The fragments)[\s\S]*?\)$',
+        '^Very few Assyrian odes[\s\S]*?\)$', ' ?\(The next line[^)]*\)',
+        '^For the sake of completeness[\s\S]*?lines 30-60\.$',
+        '^\((?:The (?:first part|next|two next)|Of the two next|Colophon\))[^\n]*$',   # editors' remarks
+        '^\(The tablet\) beginning: \.\.\.$', ' ?\.{5}$']
+notes = "The liturgical pieces only. The Izdubar epic in the same volume is a modern verse paraphrase and is left out, as are the annals, inscriptions and contracts, the translators' introductions and notes, and Talbot's essay on talismans. These 1870s readings are early; Assyriology has corrected many of them since."
+
+[[source]]
+id = "babylonian-penitential-psalms"
+tradition = "Mesopotamian religion"
+branch = ""
+title = "Babylonian Penitential Psalms"
+by = "Percy Handcock (tr.)"
+year = "1921"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Babylonian_Penitential_Psalms"
+notes = "The six psalms, without the introduction; restorations of broken text are kept without their brackets."
+drop = ['^\[The (?:Priest|Penitent)[^\]]*\]$', '^\[This\] copy from Borsippa[\s\S]*?E-sagila\.$', ' ?\(\?\)']
+replace = [['\[([^\]\n]{1,60}?)\??\]', '\1']]
+[source.wikisource]
+prefix = "Babylonian Penitential Psalms/"
+match = "/[IVX]+$"
+
+[[source]]
+id = "ishtar-oracles-esarhaddon"
+tradition = "Mesopotamian religion"
+branch = "Oracles"
+title = "Oracles given in favour of Esarhaddon (the oracles of Ishtar of Arbela)"
+by = "Clifton Daggett Gray (tr.), in Assyrian and Babylonian Literature: Selected Translations, ed. Robert Francis Harper"
+year = "1901"
+license = "Public domain"
+url = "https://archive.org/details/assyrianbabylon00harp"
+urls = ["https://archive.org/download/assyrianbabylon00harp/assyrianbabylon00harp_djvu.txt"]
+start = '^TO Esarhaddon, king of countries,$'
+end = '^PRAYERS AND HYMNS$'
+drop = ['^1 Or ?[:,].*\n', '^ORACLES GIVEN IN FAVOUR OF(?: ESARHADDON)?(?: \d+)?\n', '^ESARHADDON\n', '^(?:41\d|27)\n',
+        '^4l6 ASSYRIAN AND BABYLONIAN LITERATURE\n', '^418 ASSYRIAN AND BABYLONIAN LITERATURE\n',
+        '^MONOLITH WITH SCULPTURED PORTRAIT\n', '^OF ESARH ADDON\.\n', '^«J\*0 \* \* \*\n',
+        '^\[[^\]\n]*\]\n', '^This oracle contained originally twelve lines,[\s\S]*?remain\.\n', ' ?\(\?\)']
+# oracle numbers become breaks between oracles; the OCR's blank lines inside them are closed up
+replace = [['^(?:11|Ill|IV|VI|VII|VIII)$', '@@'], ['\n{2,}', '\n'], ['\n?@@\n?', '\n\n'],
+           ['^1 (?=will|love)', 'I '], ['^0 (?=Esarhaddon)', 'O '], ['^Ami\.$', 'Am I.'], ['(?<=thee\. I) \*$', ''], ['" (?=Those|Where)', '"'], ['(?<=[;?]) "$', '"'],
+           ['makes t complaint', 'makest complaint']]
+notes = "Eight oracles from a tablet of prophecies to King Esarhaddon (681–669 BC), spoken at Arbela by prophets of Ishtar, most of them women. The goddess (once Bel, once Nabu) speaks as \"I\": \"Fear not! … I am Ishtar of Arbela.\" Each ends with the name of the prophet it came from. Harper's introduction and Gray's footnotes are left out. OCR of a scan: expect misread words."
+
+[[source]]
+id = "babylonian-prayers-harper"
+tradition = "Mesopotamian religion"
+branch = ""
+title = "Prayers and Hymns, and Penitential Psalms: to Marduk, Nabu, Bau, Nergal, Ninib, Shamash, Ishtar and Sin"
+by = "Robert Francis Harper (tr.), in Assyrian and Babylonian Literature: Selected Translations"
+year = "1901"
+license = "Public domain"
+url = "https://archive.org/details/assyrianbabylon00harp"
+urls = ["https://archive.org/download/assyrianbabylon00harp/assyrianbabylon00harp_djvu.txt"]
+start = '^PRAYER TO MARDUK'
+end = '^SOME BABYLONIAN LAWS$'
+# the scribes' colophons run to the next psalm's number
+cut = [['^COLOPHON$', '^(?:[IVX]{1,4}|Ill|v)$']]
+drop = ['^PRAYERS AND HYMNS(?: \d+(?: \d)?)?\n', '^PENITENTIAL PSALMS \d+\n', '^\d{3} ASSYRIAN AND BABYLONIAN LITERATURE.*\n',
+        '^\d{2,3}(?: \d{3})?\n', '^\[[^\]\n]*\]\n', '^■1 4\*c .*\n', '^(?:SUPPLIANT|Suppliant|Priest) ?: ?•?\n', '^» ♦ »\n',
+        '^Penitential Psalm to the goddess Anunit\.\n', ' ?\(\?\)']
+# headings and psalm numbers part the pieces; run-overs (lower-case) join the line before; the OCR's
+# blank lines inside a piece are closed up
+replace = [['^(?:(?:PRAYERS? TO|HYMN TO|PENITENTIAL PSALMS).*|[IVX]{1,4}|Ill|v)$', '@@'], ['^O MIGHTY,', 'O mighty,'], ['\(Jarpanit', 'Zarpanit'], ['-\n+(?=[a-z])', ''], ['\n+(?=[a-z])', ' '],
+           ['\n{2,}', '\n'], ['(?:\n?@@)+\n?', '\n\n'], ['^0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['^S0 \* \* \* or so \* \* \* j ask', 'So * * * or so * * *, I ask'],
+           ['\* \* #', '* * *'], [' \* \* \^', ' * * *']]
+notes = "Harper's own translations in the volume: prayers of the lifting of the hand (several from the tablets King also translated, in different English), Esarhaddon's prayers to the Sun-god asking for an oracle, hymns to Ishtar and to Sin, and nine penitential psalms, with the Suppliant's and Priest's cues and the scribes' colophons left out. OCR of a scan: expect misread words."
+
+[[source]]
+id = "babylonian-magic-king"
+tradition = "Mesopotamian religion"
+branch = ""
+title = "Babylonian Magic and Sorcery: the Prayers of the Lifting of the Hand"
+by = "Leonard W. King (tr.)"
+year = "1896"
+license = "Public domain"
+url = "https://archive.org/details/babylonianmagics00kinguoft"
+urls = ["https://archive.org/download/babylonianmagics00kinguoft/babylonianmagics00kinguoft_djvu.xml"]
+djvu_pages = [[40, 167]]
+filter = "numbered_translation"
+drop = [' i\. This prayer is included in the list.*$', ' ?\(\?\)', ' ?57-1(?= )']
+# line numbers that the OCR ran into the line before start a new line; misread names follow
+replace = [['(?<=\S) \d{1,2}(?: \d)? ?\.? (?=[A-Z0O])|(?<=[!?.;,]) \d{1,2} (?=\S)', '\n'], ['(?<=\S) ?\d{1,3}(?: ?\})?$', ''], ['^\}\n', ''], ['\\', '!'], [' j$', '!'],
+           ['^0 (?=Marduk)', 'O '], ['(?<=[a-z])- (?=(?:fect|eth|fore|ility|factor|take)\b)', ''], ['offspring- and', 'offspring and'],
+           ['\bAmi\b', 'Anu'], ['\bt[kK](?:nr|ur)\b', 'Ikur'], ['\bhagila\b', 'Esagila'], ['\b[lt]zida\b', 'Ezida'],
+           ['\b[lf]a\b', 'Ia'], ['\bB(?:U|it)\b', 'Bil'], ['\bAs\$ur\b', 'Assur'], ['\bASSur', 'Assur'], ['\bAsSur\b', 'Assur'],
+           ['\$idu', 'sidu'], ['\bsidul\b', 'sidu!'], ['\bIslar\b', 'Istar'], ['\bffau\b', 'Bau'], ['\bO Ban\b', 'O Bau'],
+           ['\bTa[Ss]m[zt]tu\b', 'Tasmitu'], ['\bSamaS\b', 'Samas'], ['\(f\)t', '!'], ['\bg-od\b', 'god'], ['\bwhe guideth', 'who guideth']]
+notes = "Eleven prayers that a priest, or the king himself, said with raised hand to Sin, Ninib, Damkina, Bau, Istar, Marduk, Nabu, Nergal and Tasmitu, many against the evil of an eclipse of the moon. These are the tablets King translated in full; for the rest he gives only a transliteration and summary, and those are left out with his notes and vocabulary. OCR of a scan: expect misread words and names."
+
+
+# ------------------------------------------------------------------- Aztec
+
+[[source]]
+id = "rig-veda-americanus"
+tradition = "Aztec religion"
+branch = ""
+title = "Rig Veda Americanus: Sacred Songs of the Ancient Mexicans"
+by = "Daniel G. Brinton (tr.), from the Nahuatl hymns written down by Bernardino de Sahagún's Nahua informants"
+year = "1890"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/14993"
+gutenberg = 14993
+start = '^I\. Vitzilopochtli icuic'
+end = '^GLOSSARY\.$'
+# each hymn: Nahuatl heading and text, variants, gloss, then Brinton's English
+# under its own title, then his notes up to the next hymn
+cut = [['^Notes\.$', '^[IVXL]+\. .*cuic'],
+       ['^[IVXL]+\. .*cuic', '^(?:The |Hymn |This is the Hymn)']]
+drop = ['^\d{1,2}\. (?=\S)']
+notes = "Brinton's English for the twenty hymns, without the Nahuatl, the gloss or his notes."
+
+# -------------------------------------------------------------------- Inca
+
+[[source]]
+id = "inca-prayers-molina"
+tradition = "Inca religion"
+branch = ""
+title = "Prayers of the Inca priests, from Cristóbal de Molina's Fables and Rites of the Yncas"
+by = "Clements R. Markham (tr.), in Narratives of the Rites and Laws of the Yncas"
+year = "c. 1575; tr. 1873"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/79927"
+gutenberg = 79927
+filter = "facing_prayers"
+start = '^Prayer to the Creator\.$'
+end = '^OF PERU\.$'   # what follows is the title page of the next narrative and the index
+replace = [['(?<=\w-) (?=[A-Z])', '']]   # a compound split at the column's edge
+notes = "The Quechua prayers Molina took down from the priests in Cuzco, in Markham's English; the Quechua, Molina's account of the festivals and the other narratives in the volume are left out."
+
+# ----------------------------------------------------------- Haudenosaunee
+
+[[source]]
+id = "iroquois-book-of-rites"
+tradition = "Haudenosaunee religion"
+branch = "Condolence Council"
+title = "The Iroquois Book of Rites: the Condoling Council of the Canienga (Mohawk) book, and the Book of the Younger Nations (Onondaga)"
+by = "Horatio Hale (ed. and tr.), from books the Mohawk and Onondaga chiefs wrote down for their own use"
+year = "1883"
+license = "Public domain"
+url = "https://www.gutenberg.org/ebooks/8567"
+gutenberg = 8567
+keep = [['^THE PRELIMINARY CEREMONY:$', '^THE BOOK OF THE YOUNGER NATIONS\.\n+\(ONONDAGA'],
+        ['^\(TRANSLATION\.\)$', '^NOTES ON THE CANIENGA BOOK']]
+cut = [['^5\. Now, therefore, you who are our friends', '^9\. Thus are written']]
+drop = ['^\(TRANSLATION\.\)$', '^\d{1,2}\. (?:[a-e]\. )?(?=\S)', '^[I1]\. [a-e]\. ', '^\*(?: +\*)+ *$']
+notes = "Hale's English only, translated with the chiefs who kept the books; the Mohawk and Onondaga text, his notes and the lists of clan villages are left out. The rite is the public condolence for a dead chief and the raising of his successor."
+
+[[source]]
+id = "code-of-handsome-lake"
+tradition = "Haudenosaunee religion"
+branch = "Longhouse"
+title = "The Code of Handsome Lake, the Seneca Prophet: the Gaiwiio as preached by Edward Cornplanter, and the Funeral Address"
+by = "Arthur C. Parker (ed.), New York State Museum Bulletin 163"
+year = "1913"
+license = "Public domain"
+url = "https://archive.org/details/codeofhandsomela01hand"
+urls = ["https://archive.org/download/codeofhandsomela01hand/codeofhandsomela01hand_djvu.xml"]
+djvu_pages = [[37, 109], [136, 141]]
+start = '^NOW THIS IS GAIWIIO'
+drop = ['^(?:\S{1,4} )?NEW YORK STATE MUSEUM(?: \S{1,4})?$', '^THE CODE OF HANDSOME LAKE(?: \S{1,4}){0,2}$',
+        ' ?\[Signed\].*$', ' ?\(Section \d+ of the Gai.wiio.?\)', '^\d{1,2} (?=")',
+        '\[[^\]\[]{60,}\] ?:?']   # Parker's descriptions of what the preacher does
+notes = "The Gaiwiio, Handsome Lake's revelation (1799–1815) as the Seneca preacher Edward Cornplanter wrote it down in Seneca and William Bluesky translated it, and the funeral address as Chief Skidmore Lay gave it; Parker was Seneca himself. Parker's notes and his descriptions of the rites are left out. OCR of a scan, with the footnotes removed by type size: expect misread words."
+
+# ------------------------------------------------------------------- Osage
+
+[[source]]
+id = "osage-child-naming-rite"
+tradition = "Osage religion"
+branch = ""
+title = "The Osage Tribe: Two Versions of the Child-Naming Rite (the wi'-gi-es in free translation)"
+by = "Francis La Flesche (tr.), 43rd Annual Report of the Bureau of American Ethnology"
+year = "1928"
+license = "Public domain (US Government work)"
+url = "https://www.gutenberg.org/ebooks/49326"
+gutenberg = 49326
+filter = "indented_verse"
+drop = ['^Forty-third Annual Report[\s\S]*?pages 23-164\.$', '^Page$', ' ?\(Fig\. \d+\.\)']
+notes = "Recited to La Flesche, an Omaha ethnologist, by Osage priests (Noⁿ´-hoⁿ-zhiⁿ-ga). Only his free translations of the wi'-gi-es (recited prayers) are kept; his descriptions of the rite, the Osage text and the lists of personal names are left out."
+
+# --------------------------------------------------------------- Gaelic folk
+
+[[source]]
+id = "carmina-gadelica-1"
+tradition = "Gaelic folk religion"
+branch = "Scottish Highlands and Islands"
+title = "Carmina Gadelica, vol. 1: invocations, blessings, hymns and charms of the Gaelic Highlands and Islands"
+by = "Alexander Carmichael (coll. and tr.)"
+year = "1900"
+license = "Public domain"
+url = "https://archive.org/details/carminagadelicah01carm_0"
+urls = ["https://archive.org/download/carminagadelicah01carm_0/carminagadelicah01carm_0_djvu.txt"]
+filter = "english_verse"
+start = '^I am bending my knee\nIn the eye of the Father who created me,\nIn the eye of the Son who purchased me'
+notes = "Prayers and charms Carmichael took down from crofters, cottars and fishing people between 1855 and 1899, Christian and older. Only his English verse is kept: the Gaelic on the facing pages and his notes are left out. OCR of a scan: expect misread words, and a few lines of his notes that look like verse."
+
+[[source]]
+id = "carmina-gadelica-2"
+tradition = "Gaelic folk religion"
+branch = "Scottish Highlands and Islands"
+title = "Carmina Gadelica, vol. 2: incantations, charms, blessings and hymns"
+by = "Alexander Carmichael (coll. and tr.)"
+year = "1900"
+license = "Public domain"
+url = "https://archive.org/details/carminagadelicah0002unse"
+urls = ["https://archive.org/download/carminagadelicah0002unse/carminagadelicah0002unse_djvu.txt"]
+filter = "english_verse"
+start = '^BEHOLD, Son and Christ,'
+end = '(?<=With the ebb,\nWith the flow\.\n\n)'   # after the last poem: the notes and glossary
+notes = "As vol. 1. Volumes 3–5 (1940–54) were edited from Carmichael's papers after his death and are left out: they are still in copyright."
+
+# ------------------------------------------------------------- Hermeticism
+
+[[source]]
+id = "hermetica-mead"
+tradition = "Hermeticism"
+branch = ""
+title = "Corpus Hermeticum I, Poemandres, the Shepherd of Men, and XIII, the Secret Sermon on the Mountain, with the Secret Hymnody"
+by = "G. R. S. Mead (tr.), Thrice-Greatest Hermes, vol. 2"
+year = "1906"
+license = "Public domain"
+url = "https://archive.org/details/thricegreatesth02meadgoog"
+urls = ["https://archive.org/download/thricegreatesth02meadgoog/thricegreatesth02meadgoog_djvu.xml"]
+djvu_pages = [[17, 34], [233, 247]]
+keep = [['^1\. It chanced once on a time', '^COMMENTA'],
+        ['^1\. Tat, \[Now\] in the General Sermons', '\Z']]
+drop = ['(?i)^\d+ thrice.{0,3}greatest hermes$', '^\d{1,2} (?!\d\. )[^\n]{0,200}$', '^\d{1,2}(?: \d)?\. (?=\S)']
+replace = [['\^', ''], ['\bTaL\b', 'Tat.'], ['Secri:t', 'Secret']]
+notes = "The two revelations in which the divine Mind speaks to the seeker, with their hymns; Mead's notes and commentary are left out. OCR of a scan, with the footnotes removed by type size: expect misread words."
+
 # ==================================================================== Japanese
 #
 # language = "ja"; sizes are counted in characters. Three kinds of source:

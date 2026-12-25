@@ -173,8 +173,8 @@ def fetch_wikisource(src: dict, out: Path) -> None:
         titles.sort(key=natural)
         batch = cfg.get("batch", 40)
         for i in range(0, len(titles), batch):
-            group = titles[i:i + batch]
-            save(ws_batch(group, lang), f"{group[0]} … {group[-1]}")
+            for group, html in ws_batch(titles[i:i + batch], lang):
+                save(html, f"{group[0]} … {group[-1]}" if len(group) > 1 else group[0])
 
 
 # --- other hosts ---------------------------------------------------------------
@@ -185,10 +185,12 @@ def fetch_gutenberg(src: dict, out: Path) -> None:
 
 
 def fetch_sefaria(src: dict, out: Path) -> None:
+    """One text (title), or several books of the same version (titles), one file each."""
     cfg = src["sefaria"]
-    name = f'{cfg["title"]} - {cfg.get("language", "en")} - {cfg["version"]}'
-    url = "https://www.sefaria.org/download/version/" + urllib.parse.quote(name) + ".json"
-    (out / "version.json").write_bytes(get(url))
+    for title in cfg.get("titles", [cfg.get("title")]):
+        name = f'{title} - {cfg.get("language", "en")} - {cfg["version"]}'
+        url = "https://www.sefaria.org/download/version/" + urllib.parse.quote(name) + ".json"
+        (out / (f"{title}.json" if "titles" in cfg else "version.json")).write_bytes(get(url))
 
 
 def fetch_suttacentral(src: dict, out: Path) -> None:

@@ -20,6 +20,7 @@ import statistics
 import sys
 import tomllib
 import unicodedata
+import xml.etree.ElementTree as ET
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
@@ -65,11 +66,22 @@ PARA = {"p", "h1", "h2", "h3", "h4", "table", "blockquote", "poem"}
 class _Text(HTMLParser):
     """Visible text, with blank lines between blocks; skips notes and page furniture."""
 
-    def __init__(self, skip_classes: set[str] = frozenset()) -> None:
+    def __init__(self, skip_classes: set[str] = frozenset(), br_paragraph: bool = False) -> None:
         super().__init__(convert_charrefs=True)
         self.out: list[str] = []
         self.stack: list[tuple[str, bool]] = []  # (tag, this element is skipped)
         self.skip_classes = SKIP_CLASSES | set(skip_classes)
+        self.after_br = False  # drop the source's own newline after a <br>
+        # ...unless <br> ends a paragraph whose lines the source wraps (avesta.org): keeping
+        # the newline makes each one a paragraph of its own, which unwrap() can rejoin
+        self.br_paragraph = br_paragraph
+
+    def handle_startendtag(self, tag, attrs):
+        # HTMLParser reports <br /> as a start and an end tag; without this a self-closing
+        # <br /> would give two newlines (a paragraph break) where <br> gives one
+        self.handle_starttag(tag, attrs)
+        if tag != "br":
+            self.handle_endtag(tag)
 
     @property
     def skipping(self) -> bool:
@@ -80,12 +92,14 @@ class _Text(HTMLParser):
         if tag in VOID:
             if tag in ("br", "hr") and not self.skipping:
                 self.out.append("\n")
+                self.after_br = tag == "br" and not self.br_paragraph
             return
         classes = set((a.get("class") or "").split())
         skip = (tag in SKIP_TAGS or bool(classes & self.skip_classes) or a.get("id") in SKIP_IDS
                 or "display:none" in (a.get("style") or "").replace(" ", ""))
         if tag in BLOCK and not self.skipping:
             self.out.append("\n\n" if tag in PARA else "\n")
+            self.after_br = False
         self.stack.append((tag, skip))
 
     def handle_endtag(self, tag):
@@ -96,14 +110,23 @@ class _Text(HTMLParser):
                 break
         if tag in BLOCK and not self.skipping:
             self.out.append("\n\n" if tag in PARA else "\n")
+            self.after_br = False
 
     def handle_data(self, data):
-        if not self.skipping:
-            self.out.append(data)
+        if self.skipping:
+            return
+        if self.after_br:
+            # "line<br />\nnext": a browser shows the newline as a space, so the line
+            # break is the <br>'s alone, not a paragraph break
+            data = data.lstrip(" \t\r\n")
+            if not data:
+                return
+            self.after_br = False
+        self.out.append(data)
 
 
-def html_to_text(s: str, skip_classes=frozenset()) -> str:
-    p = _Text(skip_classes)
+def html_to_text(s: str, skip_classes=frozenset(), br_paragraph: bool = False) -> str:
+    p = _Text(skip_classes, br_paragraph)
     p.feed(s)
     p.close()
     text = "".join(p.out).replace("\xa0", " ")
@@ -251,8 +274,150 @@ def from_html_files(src: dict, raw: Path) -> str:
             s = b.decode("utf-8")
         except UnicodeDecodeError:  # older sites (avesta.org) are Windows-1252
             s = b.decode("cp1252", errors="replace")
-        parts.append(html_to_text(s, set(src.get("skip_classes", []))))
+        parts.append(html_to_text(s, set(src.get("skip_classes", [])), src.get("br_paragraph", False)))
     return "\n\n".join(parts)
+
+
+def djvu_lines(obj) -> list[dict]:
+    """One OCR page's lines: text, top edge, median word height, and paragraph number."""
+    lines = []
+    for pn, para in enumerate(obj.iter("PARAGRAPH")):
+        for ln in para.iter("LINE"):
+            words = [(w.text or "").strip() for w in ln.iter("WORD")]
+            boxes = [[int(v) for v in w.get("coords").split(",")[:4]] for w in ln.iter("WORD")]
+            if not boxes or not any(words):
+                continue
+            heights = sorted(b[1] - b[3] for b in boxes)  # coords: left, bottom, right, top
+            lines.append({"text": " ".join(w for w in words if w), "para": pn,
+                          "top": min(b[3] for b in boxes), "h": heights[len(heights) // 2]})
+    return lines
+
+
+FOOTNOTE_MARK = re.compile(r"^(?:\d{1,2}|[*†‡§^■•'])\s+\S")
+PAGE_FURNITURE = re.compile(r"^(?:(?:Hosted by|Digitized by)\b.*|[\dIl]{1,4})$")
+DJVU_HEAD = re.compile(r"^(?:\S{1,4}\s+[A-Z][A-Z\-,.'’ ]{4,}|[A-Z][A-Z\-,.'’ ]{4,}(?:\s+(?:\S{1,3}|\S{1,4}[-–]\S{1,4})){0,2})$")  # BOOK XIV. EPIGRAMS 67-70
+
+
+def from_djvu_xml(src: dict, raw: Path) -> str:
+    """archive.org's OCR with word positions (the book's _djvu.xml), body text only.
+
+    djvu_pages lists [first, last] page ranges (0-based, inclusive), or [first, last, step]
+    to take every other page, such as the English side of a facing translation. On each page the
+    running head (the top line, when it is in capitals, with or without a page number) and the
+    footnotes are dropped. Footnotes are the lines at the foot of the page set in smaller
+    type, or smaller and closer together, measured against the whole book. Paragraphs
+    that a page break split are joined again."""
+    root = ET.parse(next(raw.glob("*.xml"))).getroot()
+    objects = list(root.iter("OBJECT"))
+    ranges = src.get("djvu_pages", [[0, len(objects) - 1]])
+    pages = [djvu_lines(objects[i]) for a, b, *step in ranges for i in range(a, b + 1, *step)]
+    heights = sorted(l["h"] for pg in pages for l in pg)
+    h_body = heights[int(0.75 * (len(heights) - 1))]  # footnotes are many; body type is the larger
+    gap_body = statistics.median(b["top"] - a["top"] for pg in pages for a, b in zip(pg, pg[1:])
+                                 if b["top"] > a["top"] and min(a["h"], b["h"]) > 0.93 * h_body)
+    if src.get("djvu_verse"):
+        return djvu_verse(pages, h_body, gap_body)
+    paras: list[str] = []
+    for pg in pages:
+        pg = [l for l in pg if not PAGE_FURNITURE.match(l["text"])]
+        if pg and DJVU_HEAD.match(pg[0]["text"]) and len(pg[0]["text"]) < 70:
+            pg = pg[1:]
+
+        def gap(i: int) -> float:
+            return (pg[i]["top"] - pg[i - 1]["top"]) / gap_body if i else 1.0
+
+        def small(i: int) -> bool:  # footnote type: smaller words, or smaller and closer set
+            h = pg[i]["h"] / h_body
+            if len(pg[i]["text"]) < 25:  # too few words to measure well
+                return gap(i) < 0.95 or h < 0.9
+            return h < 0.86 or h * gap(i) < 0.85
+        k = len(pg)  # the footnote zone is pg[k:]; one odd line inside it is passed over
+        while k and (small(k - 1) or (1 < k < len(pg) and gap(k - 1) < 0.92 and small(k - 2))):
+            k -= 1
+        # a footnote's first line sits below a wider gap and is judged by the lines under it
+        if 0 < k < len(pg) and pg[k - 1]["h"] < 0.93 * h_body and gap(k - 1) > 1.15:
+            k -= 1
+        zone = pg[k:]
+        if zone:
+            h_zone = statistics.median(l["h"] for l in zone) / h_body
+            inner = [gap(i) for i in range(k + 1, len(pg)) if len(pg[i]["text"]) >= 25]
+            close = not inner or statistics.median(inner) < 0.9
+            if h_zone < 0.95 and close and (len(zone) > 1 or h_zone < 0.88):
+                pg = pg[:k]
+        # a short note in full-size type: only its number below a wider gap, and its own
+        # closer-set lines, give it away
+        for j in range(len(pg) - 1, max(len(pg) - 5, 0), -1):
+            if (FOOTNOTE_MARK.match(pg[j]["text"]) and gap(j) > 1.15
+                    and all(gap(i) < 0.95 for i in range(j + 1, len(pg)))):
+                pg = pg[:j]
+                break
+        page_paras: list[str] = []
+        last = None
+        for l in pg:
+            t = l["text"]
+            if l["para"] != last or not page_paras:
+                page_paras.append(t)
+            elif page_paras[-1].endswith("-") and t[:1].islower():
+                page_paras[-1] = page_paras[-1][:-1] + t
+            else:
+                page_paras[-1] += " " + t
+            last = l["para"]
+        if paras and page_paras and not re.search(r"[.!?:;\"'”’)\]]$", paras[-1]) and page_paras[0][:1].islower():
+            first = page_paras.pop(0)
+            paras[-1] = paras[-1][:-1] + first if paras[-1].endswith("-") else paras[-1] + " " + first
+        paras += page_paras
+    t = "\n\n".join(paras)
+    t = re.sub(r"(?<=[\w,.;:!?'\")\]])\s?[\^*•■†‡§]+(?=\s|$)", "", t)  # footnote anchors
+    return re.sub(r" {2,}", " ", t)
+
+
+VERSE_NOTE = re.compile(r"^(?:\d{1,2}°?|[*†‡§+■•])\s+\S")
+
+
+def caps_line(t: str) -> bool:
+    letters = [c for c in t if c.isalpha()]
+    return len(t) < 80 and bool(letters) and sum(c.isupper() for c in letters) > 0.6 * len(letters)
+
+
+def djvu_verse(pages: list[list[dict]], h_body: float, gap_body: float) -> str:
+    """Verse with long prose notes under it (djvu_verse = true): on each page, the lines down
+    to where the notes begin. The notes begin at a numbered or starred line, at a line in
+    smaller type, or below a wider gap with close-set lines after it. Headings in capitals
+    are dropped and part the poems; a line that starts lower-case is a run-over and joins the
+    line before. Footnote numbers inside lines are removed."""
+    poems: list[list[str]] = [[]]
+    for pg in pages:
+        pg = [l for l in pg if not PAGE_FURNITURE.match(l["text"])]
+        if pg and DJVU_HEAD.match(pg[0]["text"]) and len(pg[0]["text"]) < 70:
+            pg = pg[1:]
+        gaps = [1.0] + [(b["top"] - a["top"]) / gap_body for a, b in zip(pg, pg[1:])]
+        for i, l in enumerate(pg):
+            t = l["text"]
+            if caps_line(t):
+                if poems[-1]:
+                    poems.append([])
+                continue
+            after_head = i > 0 and caps_line(pg[i - 1]["text"])
+            if (VERSE_NOTE.match(t) or (len(t) >= 25 and l["h"] < 0.85 * h_body)
+                    or (not after_head and gaps[i] > 1.4 and i + 1 < len(pg) and gaps[i + 1] < 0.85)):
+                break
+            if sum(c.isalpha() for c in t) < 3:  # specks and stray marks
+                continue
+            t = re.sub(r"^_ ", "", t)
+            prev = poems[-1][-1] if poems[-1] else ""
+            if prev and (t[:1].islower() or (len(t) < 20 and not re.search(r"[,.;:!?'’\")]$", prev))):
+                poems[-1][-1] = prev[:-1] + t if prev.endswith("-") else prev + " " + t  # run-over
+            else:
+                poems[-1].append(t)
+    t = "\n\n".join("\n".join(p) for p in poems if p)
+    # note marks, as the OCR reads them: 5, 2’, *®, ?°, }, ‘|; an apostrophe alone is left
+    t = re.sub(r"(?<=\S) ?[’‘?\"]?[*®§°#|}¢%\d]+[’‘?\"%§®]?(?=[ ,.;:!?]|$)", "", t, flags=re.M)
+    t = re.sub(r"^\*(?=[A-Z])", "’", t, flags=re.M)  # *Tis
+    t = re.sub(r"(?<=[!?])\d{1,2}(?=[;,.:]?$)", "", t, flags=re.M)
+    t = re.sub(r"(?<=[a-z])‘(?= )| [‘’]+(?= |$)", "", t, flags=re.M)
+    t = re.sub(r"’‘|(?<=\w)‘(?=\w)", "’", t)  # nam’‘d, inclin‘d
+    t = re.sub(r"(?<=[,;:.!?]) [:;](?= *$)", "", t, flags=re.M)  # a stray colon after the stop
+    return re.sub(r" {2,}", " ", t)
 
 
 def from_text_files(src: dict, raw: Path) -> str:
@@ -265,8 +430,14 @@ def strip_sefaria_html(s: str) -> str:
 
 
 def from_sefaria(src: dict, raw: Path) -> str:
-    d = json.loads((raw / "version.json").read_text(encoding="utf-8"))
     cfg = src["sefaria"]
+    if "titles" in cfg:  # several books, each under its title
+        return "\n\n".join(f"{title}\n\n" + sefaria_text(json.loads((raw / f"{title}.json").read_text(
+            encoding="utf-8")), cfg) for title in cfg["titles"])
+    return sefaria_text(json.loads((raw / "version.json").read_text(encoding="utf-8")), cfg)
+
+
+def sefaria_text(d: dict, cfg: dict) -> str:
     skip = {tuple(s.split("/")) for s in cfg.get("skip", [])}
     label = cfg.get("chapter_label")  # e.g. "Psalm": number the top-level chapters
     out: list[str] = []
@@ -471,6 +642,8 @@ def extract(src: dict, raw: Path) -> str:
     for k, fn in EXTRACT.items():
         if k in src:
             return fn(src, raw)
+    if any(u.endswith("_djvu.xml") for u in src["urls"]):
+        return from_djvu_xml(src, raw)
     if any(u.endswith(".txt") for u in src["urls"]):
         return from_text_files(src, raw)
     return from_html_files(src, raw)
@@ -609,11 +782,154 @@ def f_ocr_norito(t: str) -> str:
     return "\n\n".join(out)
 
 
+RUN_OVER = re.compile(r"^(\d{1,3} {1,4}\S.*?)\n {3,}(?=\S)", re.M)
+
+
+def f_numbered_verse(t: str) -> str:
+    """Verse printed with line numbers and indented run-overs (Records of the Past):
+    join each run-over to its line, then drop the numbers."""
+    while (joined := RUN_OVER.sub(r"\1 ", t)) != t:
+        t = joined
+    return re.sub(r"^\d{1,3} {1,4}(?=\S)", "", t, flags=re.M)
+
+
+NATIVE_MARK = re.compile(r"[´ⁿṭḳẓ’]|p̣")
+
+
+def f_indented_verse(t: str) -> str:
+    """Bureau of American Ethnology reports: the rite's English is set as indented
+    (often numbered) lines among the ethnographer's unindented prose. Keep only the
+    indented blocks, join each line's deeper-indented run-over, drop the numbers.
+    Blocks mostly in the native language or lists of native names (most lines carry
+    its diacritics) are dropped too."""
+    out = []
+    for block in re.split(r"\n[ \t]*\n", t):
+        lines = [l.rstrip() for l in block.split("\n") if l.strip()]
+        if not lines or not all(l.startswith("    ") for l in lines):
+            continue
+        base = min(len(l) - len(l.lstrip()) for l in lines)
+        verse: list[str] = []
+        for l in lines:
+            if verse and len(l) - len(l.lstrip()) > base:
+                verse[-1] += " " + l.strip()
+            else:
+                verse.append(re.sub(r"^\d+\.\s+", "", l.strip()))
+        if sum(bool(NATIVE_MARK.search(v)) for v in verse) > 0.4 * len(verse):
+            continue
+        out.append("\n".join(verse))
+    return "\n\n".join(out)
+
+
+EN_WORDS = set("""the and of to in my thou thee thy thine me on for with be that who art it he she his
+her him from every each all we you ye our upon by this shall may will which against without
+above below through are was were those these there them they their hast hath doth dost shalt
+wilt not nor but at yet when where what how under over into among beneath between before after
+round about like""".split())  # no Gaelic look-alikes: a, an, as, do, i, is, no, o, so, us
+GAELIC_MARK = re.compile(r"bh|mh|dh|chd|ai[cd]h|ean$|eadh|idh$", re.I)
+
+
+def f_english_verse(t: str) -> str:
+    """Carmina Gadelica as OCR text: Gaelic verse on one page, English on the facing page,
+    the collector's prose notes across both. Keep runs of two or more short English lines
+    that begin with a capital (the verse), and drop the Gaelic (no English function words,
+    Gaelic spellings), the prose (long lines, or a lower-case line after one), the headings
+    and the page numbers."""
+    out: list[str] = []
+    run: list[str] = []
+    prev_len = 0
+
+    def flush() -> None:  # prose set in a narrow column looks like verse, but breaks words
+        prose = (any(re.search(r"[a-z]-$", l) for l in run)  # and runs on past its line ends
+                 or (statistics.mean(map(len, run or ["x"])) >= 44
+                     and not re.search(r"[.,;:!?'’\"”)]$", run[-1] if run else ".")))
+        if len(run) >= 2 and not prose:
+            out.append("\n".join(run))
+        run.clear()
+
+    for line in t.split("\n"):
+        line = re.sub(r"\s+", " ", line).strip()
+        if not line:
+            continue
+        words = [w.lower().strip("’'") for w in re.findall(r"[A-Za-z’']+", line)]
+        en = sum(w in EN_WORDS for w in words)
+        gd = sum(bool(GAELIC_MARK.search(w)) for w in words)
+        if (len(line) < 62 and en and gd <= en and not line.isupper()
+                and re.match(r"[‘“\"'(]?[A-Z]", line) and not (prev_len >= 70 and line[:1].islower())):
+            run.append(line)
+        else:
+            flush()
+        prev_len = len(line)
+    flush()
+    return "\n\n".join(out)
+
+
+def f_facing_prayers(t: str) -> str:
+    """Prayers printed with the original in a left column and the translation in a right
+    column from character 40 (Markham's Molina): keep each such block's right column, as
+    one paragraph, with the one-line title before it. The narrative around them is dropped."""
+    out, prev = [], ""
+    for block in re.split(r"\n[ \t]*\n", t):
+        lines = [l.rstrip() for l in block.split("\n") if l.strip()]
+        two = [l for l in lines if l.startswith("  ") and len(l) > 41 and l[39] == " "]
+        if lines and all(l.startswith("  ") for l in lines) and len(two) >= len(lines) / 2:
+            if re.fullmatch(r"(?:Another )?Prayer.*|To the .*", prev):
+                out.append(prev)
+            out.append(" ".join(l[40:].strip() for l in lines if len(l) > 40))
+        prev = lines[0].strip() if len(lines) == 1 else ""
+    return "\n\n".join(out)
+
+
+# a translator's note on a line: cf., page and line references, transliterated words (ni-Su-bu),
+# scholars' names in capitals (JENSEN), or an equation
+LINE_NOTE = re.compile(r"\bcf\.|\bp\. ?\d|(?<=\s)[1l]{1,2}\. ?\d|\b[a-z]{1,4}-[a-zA-Z]{1,4}-[a-zA-Z]"
+                       r"|\b[A-Z]{4,}\b(?!\.)|=")
+
+
+def f_numbered_translation(t: str) -> str:
+    """Line-numbered translations, each under a "Translation." heading and followed by the
+    translator's notes, which are numbered by line too (King's Babylonian Magic). From each
+    heading, keep the numbered lines, without their numbers, and the run-overs that follow
+    them (paragraphs starting lower-case). The notes begin where the numbers go back, or at a
+    numbered paragraph that reads like a note. Unnumbered remarks in between are dropped."""
+    out: list[str] = []
+    cur: list[str] = []
+    state, last, attach = None, 0, False
+    for p in re.split(r"\n[ \t]*\n", t):
+        p = re.sub(r"\s+", " ", p).strip()
+        if p == "Translation.":
+            if cur:
+                out.append("\n".join(cur))
+            cur, state, last, attach = [], "translation", 0, False
+            continue
+        if state != "translation" or not p:
+            continue
+        m = re.match(r"(\d) ?(\d{0,2}) ?\. (.+)", p)  # "1 6." is the OCR's 16.
+        if m:
+            n = int(m.group(1) + m.group(2))
+            if n < last or LINE_NOTE.search(m.group(3)):
+                state = None
+                continue
+            last, attach = n, True
+            cur.append(m.group(3))
+        elif attach and p[:1].islower():
+            cur[-1] += " " + p
+        else:
+            attach = False
+    if cur:
+        out.append("\n".join(cur))
+    return "\n\n".join(out)
+
+
 FILTERS = {
+    "numbered_translation": f_numbered_translation,
     "quran_pickthall": f_quran_pickthall,
+    "facing_prayers": f_facing_prayers,
+    "english_verse": f_english_verse,
     "ocr_sbe": f_ocr_sbe,
     "verse_then_commentary": f_verse_then_commentary,
     "ocr_norito": f_ocr_norito,
+    "numbered_verse": f_numbered_verse,
+    "indented_verse": f_indented_verse,
 }
 
 
