@@ -14,8 +14,8 @@ This repository holds what the model is made from and how it is made: the traini
 ## Status
 
 - **Corpus:** done. 1,685,400 English words from 52 sources, and 2,431,764 Japanese characters from 36 sources. In December 2026 it was widened beyond the world religions, to ancient state cults, oracles and prophecy, folk and esoteric religion and Indigenous ceremonies (see [Which traditions](#which-traditions)).
-- **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)). A pilot compares training its base and its instruct checkpoint. In the first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round's replies were all verbatim scripture: the second round's images went, but the Japanese replies still rarely answer the question (see [Third round](#third-round)).
-- **Training:** the full run has not started. The training set is drawn by `tools/mix.py` (see [The training mix](#the-training-mix)). The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on an Apple M2 Max with 32 GB of memory.
+- **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)), and its instruct checkpoint rather than its base, chosen after a three-round pilot (see [Base or instruct](#base-or-instruct)). In the pilot's first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round's replies were all verbatim scripture: the second round's images went, but the Japanese replies still rarely answer the question (see [Third round](#third-round)).
+- **Training:** the full run has not started. The training set is drawn by `tools/mix.py` (see [The training mix](#the-training-mix)). The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on the instruct checkpoint, on an Apple M2 Max with 32 GB of memory.
 
 ## Choosing the base model
 
@@ -65,6 +65,8 @@ What the scores show, read source by source (`compare_bases.py summary --by-sour
 ### Base or instruct
 
 llm-jp-4 comes in two checkpoints. The base checkpoint is only trained to continue text. The instruct checkpoint was further trained to follow instructions and answer as an assistant. A LoRA on the base model should take on the liturgies' voice with no assistant habits to unlearn. But the works also need a model that follows instructions: shinkyou, for one, asks its model short questions about the conversation in order to steer it. A LoRA on the instruct model could do both, if the assistant's manner does not leak into the voice.
+
+**The choice is the instruct checkpoint,** made in December 2026 after the three rounds below. In Japanese the blind ratings never separated the two. In the third round the instruct LoRA rated better in English, but the base LoRA's English had failed from a fault in its training data, so that is no fair comparison. The reason is practical. The voice adapter breaks instruction-following, so shinkyou's steering questions must go to the model with the adapter switched off. On the instruct checkpoint that is one model in memory, with the adapter switched on for the god and off for steering; the base route would need the instruct model loaded beside it. One thing to watch: some of the instruct LoRA's English answers left the old register for plain modern English (see [Third round](#third-round)).
 
 [`tools/pilot.py`](tools/pilot.py) tests this before the full training run. It trains two short LoRAs on the same data:
 
