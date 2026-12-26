@@ -46,8 +46,9 @@ library only.
 OCR noise: --chunk-scores takes a JSONL of {"id": piece id, "bpc": bits per character} from
 scoring every piece with the base model (tools/score_chunks.py, with the same --max-tokens), and
 --drop-noisiest drops that fraction of each OCR source's pieces, worst first. Ranking is within
-each source, because some texts (the Omoro Sōshi, say) are hard for any model without being
-noisy. --ocr-weight scales OCR sources' shares.
+each source, because some texts (the kanbun norito, say) are hard for any model without being
+noisy. Where even a source's highest-scoring pieces are clean, --keep-whole SOURCE exempts it; by
+default the Omoro Sōshi. --ocr-weight scales OCR sources' shares.
 """
 
 import argparse
@@ -68,6 +69,10 @@ TOKENS_PER = {"en": 1.37, "ja": 0.83}  # per English word, per Japanese characte
 # the Osashizu alone would make Tenrikyo the largest Japanese tradition in training (15%): one
 # religion's voice, in colloquial Meiji Yamato dialect. Held to about the Qur'an's share.
 MAX_SHARE = ["Tenrikyo=0.11"]
+
+# OCR sources whose highest-scoring pieces are hard rather than noisy, so --drop-noisiest leaves
+# them whole: the Omoro Sōshi's (old Ryukyuan songs) were read and found clean (December 2026).
+KEEP_WHOLE = ["ja-omoro-soshi"]
 
 TRADITION_JA = {
     "Ainu religion": "アイヌの信仰",
@@ -251,6 +256,9 @@ def main() -> None:
     ap.add_argument("--chunk-scores", help="JSONL of {id, bpc} for every chunk")
     ap.add_argument("--drop-noisiest", type=float, default=0.15,
                     help="with --chunk-scores: share of each OCR source's chunks to drop")
+    ap.add_argument("--keep-whole", action="append", metavar="SOURCE",
+                    help="an OCR source --drop-noisiest leaves whole "
+                         f"(repeatable; default {' '.join(KEEP_WHOLE)}; 'none' for no exceptions)")
     ap.add_argument("--valid", type=float, default=0.05, help="share of each tradition held out")
     ap.add_argument("--valid-min", type=int, default=8,
                     help="traditions with fewer chunks than this are not held out from")
@@ -272,6 +280,12 @@ def main() -> None:
         if not name or not 0 < float(frac) <= 1:
             sys.exit(f"--max-share wants TRADITION=FRACTION, such as Tenrikyo=0.11, not {item!r}")
         max_share[name] = float(frac)
+    if args.keep_whole is None:
+        args.keep_whole = KEEP_WHOLE
+    args.keep_whole = [s for s in args.keep_whole if s != "none"]
+    unknown = set(args.keep_whole) - ocr_sources()
+    if unknown:
+        sys.exit(f"--keep-whole: not an OCR source: {', '.join(sorted(unknown))}")
 
     rng = random.Random(args.seed)
     count = token_counter(args.tokenizer)
@@ -290,7 +304,7 @@ def main() -> None:
         chunks = [p for c in chunks for p in split(c, args.max_tokens, count)]
         corpus_tokens[lang] = sum(c["n"] for c in chunks)
         if scores:
-            chunks = drop_noisiest(chunks, scores, args.drop_noisiest, ocr)
+            chunks = drop_noisiest(chunks, scores, args.drop_noisiest, ocr - set(args.keep_whole))
         train, held = hold_out(chunks, args.valid, args.valid_min, args.valid_max, rng)
         pools[lang] = train
         valid += held

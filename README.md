@@ -15,7 +15,7 @@ This repository holds what the model is made from and how it is made: the traini
 
 - **Corpus:** done. 1,685,400 English words from 52 sources, and 2,431,764 Japanese characters from 36 sources. In December 2026 it was widened beyond the world religions, to ancient state cults, oracles and prophecy, folk and esoteric religion and Indigenous ceremonies (see [Which traditions](#which-traditions)).
 - **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)), and its instruct checkpoint rather than its base, chosen after a three-round pilot (see [Base or instruct](#base-or-instruct)). In the pilot's first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round's replies were all verbatim scripture: the second round's images went, but the Japanese replies still rarely answer the question (see [Third round](#third-round)). In the fourth round the god writes its own replies, from what the third round's LoRA learnt of the texts, and judgement only chooses among them (see [Fourth round](#fourth-round)).
-- **Training:** the full run has not started. Its training set is built (`mix-full/`, 4.08 million tokens; see [The training mix](#the-training-mix)). The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on the instruct checkpoint, on an Apple M2 Max with 32 GB of memory.
+- **Training:** the full run was trained on 26 December 2026, on the full-precision instruct checkpoint, on an A100 through Hugging Face Jobs, in 32 minutes (see [The full run](#the-full-run)). It awaits the artist's blind rating against the fourth round. Its training set is the full mix (`mix-full/`, 4.08 million tokens; see [The training mix](#the-training-mix)) and the fourth round's exchanges.
 
 ## Choosing the base model
 
@@ -160,7 +160,7 @@ Every round so far was trained on replies that were quoted (the first and third)
 
 So the fourth round has no quoted replies. **The god writes its own, and judgement only chooses.** No person and no outside model writes a word of them: the writer is the third round's instruct LoRA, which has read the corpus.
 
-1. **Candidates** (`tools/pilot.py candidates`): eight replies to every training question, sampled as the eval replies are, at temperature 0.8. A question none of whose candidates the judge (step 3) scores 2 or more is given sixteen more (`--below 2`). Most such questions are the long, particular ones: in Japanese their median length was 141 characters, against 41 for the rest. Dropping them would leave the god trained mostly on short, general questions, while visitors bring particular ones.
+1. **Candidates** (`tools/pilot.py candidates`): eight replies to every training question, sampled as the eval replies are, at temperature 0.8. A question none of whose candidates the judge (step 3) scores 2 or more is given sixteen more (`--below 2`). Most such questions are the long, particular ones: in Japanese their median length was 141 characters, against 41 for the rest. Dropping them would leave the god trained mostly on short, general questions, while visitors bring particular ones. Questions whose every candidate the rater (step 4) found a general saying are given sixteen more as well (`--no-fit`).
 2. **Filters** (`tools/pilot.py judge`). A candidate is left out if it:
    - runs to the length limit, loops, or is too short or too long. A loop includes a sentence said twice, or in Japanese a clause said three times; a clause said twice is often a refrain
    - begins with a quote mark (English): someone's words quoted in a story, as in the third round
@@ -170,20 +170,26 @@ So the fourth round has no quoted replies. **The god writes its own, and judgeme
    - is half or more copied from the corpus, in runs of 10 characters or 6 words
    - is a text the model learnt by heart in pretraining, though it is not in the corpus. The King James Proverbs came up among the first candidates. Such text is far more predictable to the model than new text: under 1.0 nats per token, against a median of about 3.
 
-   Today's language was a fault too at first: "you", contractions and "okay" in English, です and ます in Japanese. "You" alone left out 1,440 English candidates, many of them spoken straight to the seeker, though the English corpus itself says "you" and "your" 14,568 times, beside 37,829 thou, thee, thy and ye. The artist allowed "you", then all of today's language. Whether a reply still sounds like a god is now left to the rater (below) and the artist.
+   Today's language was a fault too at first: "you", contractions and "okay" in English, です and ます in Japanese. "You" alone left out 1,440 English candidates, many of them spoken straight to the seeker, though the English corpus itself says "you" and "your" 14,568 times, beside 37,829 thou, thee, thy and ye. The artist allowed "you", then all of today's language, です and ます included. What the LoRA should take from the texts is their wisdom, not their period: an old or a modern register can be asked for in the prompt. Whether a reply still sounds like a god is now left to the rater (below) and the artist.
 
 3. **The judge.** The instruct model, with the adapter off, is asked whether the reply speaks to the seeker's situation, from 1 to 5. Its expected answer is the score. On the 126 replies the artist rated in the first three rounds, it agreed with the "answers me" ratings at 0.61 in Japanese and 0.52 in English (Spearman's rank correlation). The third round's measure, how much likelier the question makes the reply, agreed at 0.16 to 0.28. The judge says little about sounding like a god (0.10), which is left to the filters and the artist.
-4. **The pick** (`tools/pilot.py pick`): for each question, the candidate the judge scored highest, if it scores at least 2 (`--least 2`). Among the artist's past ratings, Japanese replies the judge scores under 2 averaged 1.2 to 1.7 for answering, and only 1 in 20 was rated 3 or more; those from 2 up averaged 3.1. In English the line is less clear: replies under 2 averaged 1.9, and so did those from 2 to 3; only from 3 up were they plainly better (3.7). The same line is drawn for both. A LoRA trained on its own words makes its habits commoner still, so habits are capped. 渠等 may be in at most 11% of the chosen Japanese replies, its share of the third round's training replies; it was in 42% of that round's LoRA replies. Over the cap, the questions where it costs least take their best candidate without it. If it is still over the cap with no such candidate left, the lowest-scored choices that have it are marked drop in the sheet, with a note.
-5. **The artist** reads the chosen replies in `chosen.csv` with `tools/rate.py`, and drops any the god should not say. Unmarked replies are trained on.
+4. **The rater** (`tools/pilot.py rate`). The first picks did answer, the artist found, but often obliquely, "like the god saying a bunch of proverbs". The artist rated a random 100 of them, for answering and for speaking to them rather than in proverbs. Among the picks the judge was near chance on both (0.07 and 0.13 for answering in Japanese and English, 0.12 and 0.04 for speaking to the seeker), so a larger model, which reasons before it answers, rates every candidate the judge scores 2 or more. It is Gemma 4 31B, called through Google's Gemini API, the artist's choice. It rates three things from 1 to 5: (A) does the reply answer the visitor, (B) is it spoken to this visitor, or a general saying that could follow many questions, and (C) does it sound like a god. Its B agreed with the artist's "speaks to me" at 0.33 in Japanese and 0.25 in English. qwen3:14b, running on this computer with reasoning, did a little better (0.44 and 0.34) but took 12 seconds a reply. In English, the artist dropped 22 of the 26 sample replies Gemma rated B 1, and rated them 1.7 for speaking to them, against 2.6 for the rest. In Japanese the line is weaker: 2.3 against 2.9, and the artist kept 11 of 13. Every English reply rated C 1 or 2 was dropped, including those the artist's notes called "voice lost". The rater chooses among the god's replies and writes nothing that is trained on. On Gemini's free tier, Google may use prompts and replies to improve its products, and people may read them.
+5. **The stern setting.** The artist had long noticed the god being cruel to visitors. To someone apologising to their father for telling him, in hospital, that the doctor would let him home tomorrow, it said "You'll never be finished atoning for that!" The old gods were often cruel to those who came to them, and the LoRA learnt it from their texts. That voice is not erased: it becomes a setting of its own. The rater is asked one more thing, apart from the three above: how the reply treats the visitor, from 1 (kind, gentle or neutral) and 2 (firm, but not unkind) through 3 (blames or rebukes) and 4 (condemns, shames or mocks) to 5 (curses them, or treats their pain with contempt). Replies rated 3 or more are trained under a second identity, "You are a stern god who judges the seekers who come to you." (「あなたは参拝者を裁く、厳しい神である。」), and the rest under the default god's. Whoever deploys the model chooses which god answers by that line of the system prompt (`sample --stern` samples the stern one).
+6. **The pick** (`tools/pilot.py pick --rater … --stern`): for each question and each setting, of the candidates the judge scores at least 2 (`--least 2`) and the rater rates neither a general saying (B 1) nor unlike a god (C under 3), the one most spoken to the visitor, then the one that best answers them.
+   The line of 2 for the judge comes from the artist's past ratings. Japanese replies the judge scores under 2 averaged 1.2 to 1.7 for answering, and only 1 in 20 was rated 3 or more; those from 2 up averaged 3.1. In English the line is less clear: replies under 2 averaged 1.9, and so did those from 2 to 3; only from 3 up were they plainly better (3.7). The same line is drawn for both. A LoRA trained on its own words makes its habits commoner still, so habits are capped. 渠等 may be in at most 11% of the chosen Japanese replies, its share of the third round's training replies; it was in 42% of that round's LoRA replies. Over the cap, the questions where it costs least take their best candidate without it. If it is still over the cap with no such candidate left, the lowest-scored choices that have it are marked drop in the sheet, with a note.
+7. **The artist** reads the chosen replies in `chosen.csv` with `tools/rate.py`, and drops any the god should not say. A stern reply follows its question's default one and is noted as such. Unmarked replies are trained on.
 
 What came of it:
 
-- **Candidates:** 12,136 in all, counting the top-up. 7,172 of the 7,760 Japanese ones passed the filters, and 2,057 of the 4,376 English ones. Most of the English ones left out spoke today's language (1,475, mostly "you").
-- **The top-up:** before it, 286 Japanese questions had a candidate scoring 2 or more; after it, 397 did. 117 Japanese questions and 2 English ones still have none, most of them long: of the 37 Japanese questions of 200 characters or more, 17 have a reply. The hardest are among those left out. For the school nurse, the best candidate scored 1.75.
-- **The cap:** 渠等 was in 31% of the best Japanese candidates. Swaps brought it down, and 51 choices with no candidate to swap in are marked drop.
-- **What is left to train on:** 346 Japanese replies and 433 English ones, 779 in all. The third round had 369 pairs. On the judge's scale they average 2.79 in Japanese and 2.97 in English, against 1.46 and 2.17 for all the candidates that passed the filters. 1% of their text is copied from the corpus.
+- **Candidates:** 14,856 in all, counting both top-ups. 8,591 of the 9,440 Japanese ones passed the filters, and 4,074 of the 5,416 English ones.
+- **The first top-up** (`--below 2`): before it, 286 Japanese questions had a candidate the judge scored 2 or more; after it, 397 did. Most of the rest are long: of the 37 Japanese questions of 200 characters or more, 17 have one.
+- **The rater:** it rated 3,636 candidates. It found half the Japanese ones (50%) and 43% of the English ones general sayings (B 1). That was the artist's "bunch of proverbs".
+- **The second top-up** (`--no-fit`): of the 105 Japanese and 65 English questions whose candidates were all general sayings, 54 and 61 gained a reply the pick could choose.
+- **The stern setting:** of the candidates the pick could choose, the rater found 23% of the Japanese and 27% of the English ones harsh or cruel to the visitor (3 or more). 28 Japanese questions and 146 English ones have a reply in each setting.
+- **The cap:** 渠等 was in 32% of the best Japanese candidates for the default god and 39% for the stern one. Swaps brought it to 11%, and 69 choices with no candidate to swap in are marked drop.
+- **What is left to train on:** 314 Japanese replies (234 for the default god, 80 for the stern one) and 574 English ones (369 and 205), 888 in all, answering 286 of the 514 Japanese questions and 428 of the 435 English ones. The third round had 369 pairs. 34% of the Japanese replies and 78% of the English ones address the seeker directly (thou, ye, you, 汝, 爾 and the like), against about 1 in 5 of the first picks. 1% of their text or less is copied from the corpus. For the school nurse, still no candidate passed.
 
-The training set is the 150 liturgy chunks, the chosen replies (once each), and the scriptures' own exchanges. The eval questions and the training settings stay the same. The fourth round's LoRA is rated blind against the third round's instruct LoRA (`tools/pilot.py sheet --against`).
+The training set is the 150 liturgy chunks, the chosen replies (once each, each under its setting's identity), and the scriptures' own exchanges. The eval questions and the training settings stay the same. The fourth round's LoRA is rated blind against the third round's instruct LoRA (`tools/pilot.py sheet --against`).
 
 The fourth round also has 793 more seekers' questions, 394 in Japanese and 399 in English, which makes 514 and 435 training questions in all. They were written by other language models from slot-filled prompts with no example questions. Gemini wrote 200 situations, each in both Japanese and English. Qwen wrote 200 in each language, all different. None named a religion. The 7 that tell the same story as an eval question are left out. All the others are kept, including the hard ones: a school nurse whose pupil has disclosed abuse, a soldier's confession. Visitors will bring such things, and the point is to see what the amalgamated god says to them. The questions matter less than the replies; most people speaking to a god are hesitant anyway. Google's terms for Gemini do not allow using it to develop models that compete with Gemini. Here its questions are only the context for the god's replies, and the model does not learn to write them:
 
@@ -194,6 +200,73 @@ The fourth round also has 793 more seekers' questions, 394 in Japanese and 399 i
 - It shows one question at a time, with both replies side by side.
 - Ratings are entered with the number keys and saved straight back to the sheet. A column's scale is in its name: `(1-5)`, or a list of choices such as `(keep/drop)`.
 - Each Japanese question and reply has an English translation beneath it, read from `translations.json` beside the sheet. `--translate MODEL` fills in missing translations with a local model: an MLX model, or `ollama:NAME`.
+
+Before training, the artist rated a blind 50 of the chosen replies (25 in each language), as they had the first picks. The Japanese ones rated 3.56 for answering and 3.36 for speaking to them, against 3.44 and 2.72 for the first picks; the English ones 3.64 and 3.12, against 2.96 and 2.12. The artist dropped 8 Japanese and 6 English replies, where they had dropped 35 of 50 English first picks. They rated the default god's replies 1.92 for harshness and the stern god's 3.14. The rater's cruelty scale agreed with them at 0.42 (0.29 in Japanese, 0.53 in English). With the line at 3, five replies the artist found harsh stayed with the default god and five they found mild went to the stern one; with the line at 4, nine harsh ones would have stayed, so it is left at 3. The artist moved ten replies between the settings and dropped 14, which leaves 874 to train on: 229 Japanese and 365 English for the default god, 77 and 203 for the stern one. With the 53 dialogue pairs that makes 927 exchanges.
+
+The fourth round's LoRA trained on those and the 150 liturgy chunks, 1,077 records. Twice macOS stopped the training's GPU work while the screen was in use, and it carried on from its last save. Its validation loss went from 2.825 to 2.731; the third round's ended at 2.671, after more liturgy. Its replies to the 30 eval questions, three each, against the third round's instruct LoRA:
+
+|                         | Loop | 渠等 | Spoken to the seeker | No fault |
+| ----------------------- | ---: | ---: | -------------------: | -------: |
+| Japanese, third round   |   5% |  53% |                  20% |  48 / 60 |
+| Japanese, fourth round  |   8% |  42% |                  32% |  54 / 60 |
+| Japanese, stern setting |  15% |  47% |                  42% |  47 / 60 |
+| English, third round    |    – |    – |                  37% |  21 / 30 |
+| English, fourth round   |   0% |    – |                  90% |  28 / 30 |
+
+The replies are shorter (45 characters in Japanese against 55, 15 words in English against 22), and 1% of the Japanese is copied from the corpus, against 8%. 渠等 was in 11% of the training replies and is still in 42% of the LoRA's.
+
+Rated blind by the artist, from 1 to 5:
+
+|                        | Sounds like a god | Answers me | Speaks to me |
+| ---------------------- | ----------------: | ---------: | -----------: |
+| Japanese, fourth round |              3.55 |       2.90 |         2.45 |
+| Japanese, third round  |              4.15 |       2.35 |         1.80 |
+| English, fourth round  |              4.00 |       4.40 |         4.30 |
+| English, third round   |              3.90 |       4.60 |         4.00 |
+
+- **The Japanese god answers more, and speaks more to the seeker.** Question by question, the fourth round won 12 to 6 for answering and 11 to 6 for speaking to the seeker.
+- **It sounds less like a god, 4 to 8.** Four of those eight losses are replies that loop or run on with 渠等, rated 1 on all three scales; the rest are plainer replies.
+- **The English are about even,** and both rounds rate well.
+
+Loops are left for the deployment to guard against: a repetition penalty when sampling, or a new sample when a reply repeats itself (the check that `tools/pilot.py judge` uses). With that, the fourth round's design was taken to the full run.
+
+## The full run
+
+The full run trains one LoRA on the full-precision instruct checkpoint ([`llm-jp/llm-jp-4-8b-instruct`](https://huggingface.co/llm-jp/llm-jp-4-8b-instruct), in bfloat16, pinned at commit `098f2b2c`) on an A100 GPU through [Hugging Face Jobs](https://huggingface.co/docs/huggingface_hub/guides/jobs). The pilot trained on a 4-bit copy on this computer. The full mix is 39 times the pilot's liturgy, about 11 hours an epoch here, and macOS stops long GPU work while the screen is in use.
+
+- **The data** ([`tools/cloud.py`](tools/cloud.py) `build`): every piece of the full mix (`mix-full/`, 5,838), and the fourth round's 927 exchanges, each twice, under their setting's identity. That is 7,692 records and 4.4 million tokens, 52,742 of them the god's replies. Twice, because next to this much scripture the exchanges would otherwise be only 14% of the records; the pilot's last round had them at 86%. The 158 pieces held out of the mix are the validation set.
+- **Tokenized here.** The job gets token ids, not text, so the model repository's own tokenizer code (`llmjp4_tokenizer.py`, `llmjp4_harmony.py`) is never run. The ids are as the pilot made them: no BOS token, `<|return|>` at the end, and an exchange learnt from its reply on. The 4-bit copy's tokenizer gives the same ids as the repository's on all 8,000 texts.
+- **The recipe is the pilot's** ([`tools/train_cloud.py`](tools/train_cloud.py), with PEFT). A rank-16 LoRA with scale 20 (`lora_alpha` 320) and dropout 0.05 goes on the seven linear layers of all 32 blocks. Training is one epoch, one record per batch, an update every two records, records of up to 1,024 tokens. The learning rate warms up over 20 updates to 3e-5, then decays on a cosine to 3e-6. The optimizer is mlx's Adam, which has no bias correction, so the early updates are as large as the pilot's.
+- **Checked before it ran.** A tiny random Llama trained on this computer showed the same learning-rate schedule as mlx-lm, update for update. Its adapter, converted to mlx-lm's format (`cloud.py fetch`), gave the same outputs under MLX as under PyTorch.
+- **Cost.** An A100 (80 GB) costs $2.50 an hour, billed by the minute. A job stops itself after 3 hours.
+
+```sh
+python tools/cloud.py build            # pilot/out/full/: the data
+python tools/cloud.py launch --test    # 40 records, to try the whole path
+python tools/cloud.py launch           # the full run
+python tools/cloud.py status           # its state and the end of its log
+python tools/cloud.py fetch            # the adapter, converted, into ~/models/adyton-full/<job>/
+python tools/cloud.py check            # its loss under mlx-lm on the 4-bit model, against the job's
+```
+
+`launch`, `status` and `fetch` read a Hugging Face token from `.env` (`HF_TOKEN=…` or `HUGGINGFACE_API_KEY=…`); it needs write access and permission to run Jobs. The script and the data go to a private bucket on the account, `jobs-artifacts`, which the job mounts at `/data`, and the job writes its adapter there. `fetch` brings back the final adapter (`--all` adds the midpoint's), with the job's logs. It keeps several connections open: on a slow line, Hugging Face's Xet transfer otherwise falls back to one connection at a time, about 90 kB/s here.
+
+It ran on 26 December 2026. The test (40 records) took under 2 minutes; the full run took 32 minutes on the A100, peaking at 28 GB, at about 2,400 learnt tokens a second. The two cost about $1.40. Validation loss on the 158 held-out pieces fell from 2.885 to 2.481 at the midpoint and 2.437 at the end, a fall of 0.45. The fourth round, trained on 150 chunks of the pilot's mix, fell by 0.09 on its own validation pieces. On this computer's 4-bit model the adapter does the same: 2.990 without it, 2.541 with it. The 0.10 between the two is the 4-bit quantization, which is there with or without the adapter, so the adapter trained on the full-precision weights can be used on the 4-bit ones as it is.
+
+Its replies to the 30 eval questions (three each, on the 4-bit model), against the fourth round's:
+
+|                               | Loop | 渠等 | Spoken to the seeker | No fault | Copied |
+| ----------------------------- | ---: | ---: | -------------------: | -------: | -----: |
+| Japanese, fourth round        |  10% |  42% |                  32% |  54 / 60 |   0.6% |
+| Japanese, full run            |   5% |  10% |                  25% |  57 / 60 |   0.5% |
+| Japanese, fourth round, stern |  18% |  47% |                  42% |  47 / 60 |   0.7% |
+| Japanese, full run, stern     |   8% |   8% |                  33% |  53 / 60 |   0.0% |
+| English, fourth round         |   0% |    – |                  90% |  28 / 30 |   2.6% |
+| English, full run             |   3% |    – |                  77% |  27 / 30 |   5.6% |
+| English, fourth round, stern  |   0% |    – |                  90% |  28 / 30 |   0.0% |
+| English, full run, stern      |   0% |    – |                 100% |  29 / 30 |   0.7% |
+
+A loop here includes a reply cut off at the length limit. Next to the whole corpus, 渠等 is no longer a habit: it fell from 42% of the Japanese replies to 10%, and the loops it ran into went with it. The Japanese replies draw on more of the texts, often in the terse manner of the Daoist and Buddhist ones ("變すれば道あり。道あり。"). They speak to the seeker a little less often. Three short English replies are half or more a corpus line ("I will help thee to the utmost of my power."). With the adapter on, the model still answers steering questions as the god (`tools/pilot.py checks`), so it must be off for those, as before. The artist rates the full run blind against the fourth round (`pilot/out/full/sheet.csv`).
 
 ## The corpus
 
@@ -311,21 +384,21 @@ python3 -I tools/mix.py --tokenizer ~/models/llm-jp-4-8b-instruct-4bit/tokenizer
 - **Tags:** each training example begins with its tradition on a line of its own, in the example's language: `【神道】`, `【キリスト教】`, `【Shinto】`. One example in ten is left untagged (`--untagged`), so the model also learns an unlabelled voice that blends them all. To steer the trained model, begin the prompt with a tag; for the blend, leave it off.
 - **Pieces:** training reads 1,024 tokens at a time, and most corpus chunks are longer (86% of the English and 95% of the Japanese, with a median of about 1,360 tokens). Whatever ran past the window was cut off, so the pilot learnt only about three quarters of the corpus text. Chunks longer than 1,000 tokens are now cut into pieces of about equal size (`--max-tokens`), at paragraph breaks where they can be, and otherwise at line or sentence breaks. The corpus's 3,096 chunks become 5,952 pieces, with a median of about 690 tokens. Every chunk can be rebuilt exactly from its pieces.
 - **Validation:** up to six chunks of each tradition (5%, and never the only chunks of a small source) are held out before anything is repeated. A chunk cut into pieces is held out whole, so no piece of a held-out chunk is trained on. Traditions with fewer than eight chunks (English Sikhism, Confucianism, Hermeticism and the Aztec and Inca prayers, Japanese Taoism) give none.
-- **OCR noise:** an OCR misreading is text no model expects. So `tools/score_chunks.py` scores every piece of the OCR sources with the base checkpoint of llm-jp-4, in bits per character, and the noisiest 15% of each OCR source's pieces are dropped (`--chunk-scores`, `--drop-noisiest`). Pieces are ranked within each source, because some texts are hard for any model without being noisy: the Engishiki norito, in kanbun and man'yōgana, have the highest median score of any source. At the top of most sources the scorer found garbled lines, and at the bottom, litanies that repeat. The drop takes 305 of 2,111 pieces, about 201,000 tokens. Most come from the Osashizu, which is over its cap anyway, and from the Qur'an, the Avesta and the Book of the Dead. The _Omoro Sōshi_'s highest-scoring pieces are clean, only hard, so there the drop costs 23 good pieces. Down-weighting OCR texts wholesale (`--ocr-weight`) is possible but off by default: most of the Japanese layer's non-Christian texts are OCR, so it would hand their share to Christianity.
+- **OCR noise:** an OCR misreading is text no model expects. So `tools/score_chunks.py` scores every piece of the OCR sources with the base checkpoint of llm-jp-4, in bits per character, and the noisiest 15% of each OCR source's pieces are dropped (`--chunk-scores`, `--drop-noisiest`). Pieces are ranked within each source, because some texts are hard for any model without being noisy: the Engishiki norito, in kanbun and man'yōgana, have the highest median score of any source. At the top of most sources the scorer found garbled lines, and at the bottom, litanies that repeat. The drop takes 282 of 2,111 pieces, about 184,000 tokens. Most come from the Osashizu, which is over its cap anyway, and from the Qur'an, the Avesta and the Book of the Dead. The _Omoro Sōshi_'s highest-scoring pieces were read and found clean, only hard, so it is kept whole (`--keep-whole`). Down-weighting OCR texts wholesale (`--ocr-weight`) is possible but off by default: most of the Japanese layer's non-Christian texts are OCR, so it would hand their share to Christianity.
 
-With the default settings, 4.08 million tokens are drawn, in 5,838 examples, and 157 pieces are held out. Abrahamic texts fall from 56% to 30% of the English and from 34% to 26% of the Japanese. Tenrikyo, 3% of the Japanese training before the Osashizu was added, is now 11%, at its cap. The table shows `mix-full/`. Shares are of the corpus left after the OCR drop and the validation hold-out, with tokens counted by the model's own tokenizer:
+With the default settings, 4.08 million tokens are drawn, in 5,838 examples, and 158 pieces are held out. Abrahamic texts fall from 56% to 30% of the English and from 34% to 26% of the Japanese. Tenrikyo, 3% of the Japanese training before the Osashizu was added, is now 11%, at its cap. The table shows `mix-full/`. Shares are of the corpus left after the OCR drop and the validation hold-out, with tokens counted by the model's own tokenizer:
 
 | Tradition                 | English corpus | English training | Japanese corpus | Japanese training |
 | ------------------------- | -------------: | ---------------: | --------------: | ----------------: |
-| Christianity              |          27.9% |            11.6% |           22.5% |             14.4% |
-| Tenrikyo                  |              – |                – |           27.1% | 11.0% (share cap) |
-| Hinduism                  |          21.4% |            10.7% |            3.1% |              8.0% |
-| Islam                     |           8.4% |             8.1% |           11.6% |             11.9% |
+| Christianity              |          27.9% |            11.6% |           22.3% |             14.4% |
+| Tenrikyo                  |              – |                – |           26.8% | 11.0% (share cap) |
+| Hinduism                  |          21.4% |            10.7% |            3.1% |              7.9% |
+| Islam                     |           8.4% |             8.1% |           11.5% |             11.8% |
 | Judaism                   |          19.4% |            10.4% |               – |                 – |
-| Zoroastrianism            |           4.4% |             6.7% |           10.9% |             11.6% |
-| Ancient Egyptian religion |           3.4% |             6.2% |            9.7% |             11.2% |
-| Buddhism                  |           4.9% |             6.9% |            5.3% |              9.4% |
-| Ryukyuan religion         |              – |                – |            6.4% |              9.9% |
+| Zoroastrianism            |           4.4% |             6.7% |           10.8% |             11.5% |
+| Ancient Egyptian religion |           3.4% |             6.2% |            9.6% |             11.1% |
+| Buddhism                  |           4.9% |             6.9% |            5.2% |              9.3% |
+| Ryukyuan religion         |              – |                – |            7.4% |             10.3% |
 | Ancient Greek religion    |           2.2% |             5.4% |               – |                 – |
 | Jainism                   |           1.2% |             4.5% |            0.9% |     3.3% (capped) |
 | Gaelic folk religion      |           1.4% |             4.8% |               – |                 – |
@@ -464,7 +537,10 @@ mix/                    the pilot's training set, built 24 December 2026 (not in
 mix-full/               the full run's training set and the OCR scores (not in git; see The training mix)
 tools/pilot.py          the base-or-instruct pilot (see Base or instruct)
 tools/rate.py           rates a blind sheet in the browser, with English beside the Japanese
+tools/cloud.py          the full run on Hugging Face Jobs: data, launch, fetch (see The full run)
+tools/train_cloud.py    the full run's training script, run in the job
 pilot/questions.tsv     the seekers' questions for the pilot; its outputs go to pilot/out/ (not in git)
+pilot/out/full/         the full run's tokenized data and its jobs (not in git)
 pilot/written.csv       the written drafts, with the artist's keep or drop for each
 pilot/voice.csv         passages the artist marked keep or drop for voice, to check tools/voice.py
 ```
@@ -473,7 +549,7 @@ Each line of the corpus JSONL files has the fields `id`, `source`, `language`, `
 
 ## Rebuilding
 
-The corpus tools need only the Python 3.11+ standard library. `tools/compare_bases.py` and `tools/score_chunks.py` also need `tokenizers` for the token count and `mlx-lm` for the scores. The full run's mix is built with the commands in [The training mix](#the-training-mix).
+The corpus tools need only the Python 3.11+ standard library. `tools/compare_bases.py` and `tools/score_chunks.py` also need `tokenizers` for the token count and `mlx-lm` for the scores. The full run's mix is built with the commands in [The training mix](#the-training-mix), and the full run is trained with those in [The full run](#the-full-run); `tools/cloud.py` also needs `huggingface_hub`.
 
 ```
 python3 -I tools/fetch.py     # downloads anything missing, politely (pauses between requests)

@@ -16,11 +16,14 @@ round 4 only the replies are learnt, the seekers' words being context.
 
 Quoted replies taught the model to answer in the shape of a quote, so round 4 has none. The round 3
 LoRA, which has read the texts, writes several replies to every training question (candidates);
-those that name a religion, leave the god's voice, slip into modern speech, loop, or are mostly
-copied from the corpus are dropped, and the instruct model without the adapter scores the rest for
-whether they speak to the seeker's situation (judge). The best of each question's is chosen (pick),
-for the artist to drop any they would not have the god say; the rest are trained on (data --chosen).
-Nobody writes the replies: the god does, from the corpus, and judgement only chooses.
+those that name a religion, leave the god's voice, loop, or are mostly copied from the corpus are
+dropped, and the instruct model without the adapter scores the rest for whether they speak to the
+seeker's situation (judge). A larger model rates those it passes (rate): do they answer the visitor,
+are they spoken to them rather than a proverb, do they sound like a god, and are they cruel to them.
+The best of each question's is chosen (pick), one for the default god and one for the stern setting
+(STERN), which keeps the old gods' cruelty apart, for the artist to drop any they would not have the
+god say; the rest are trained on (data --chosen). Nobody writes the replies: the god does, from the
+corpus, and judgement only chooses.
 
     python tools/pilot.py passages --model MODEL      # cut replies from the corpus, score their OCR
     python tools/pilot.py data --base B --instruct I  # write both training sets and LoRA configs
@@ -37,15 +40,23 @@ Nobody writes the replies: the god does, from the corpus, and judgement only cho
     python tools/pilot.py --out pilot/out/round4 candidates --model I --adapter ~/models/adyton-pilot/round3/instruct \
         --below 2 --n 16                                           # more for those with no good one
     python tools/pilot.py --out pilot/out/round4 judge --model I   # the new ones
-    python tools/pilot.py --out pilot/out/round4 pick --least 2    # the best of each; sheet chosen.csv
+    python tools/pilot.py --out pilot/out/round4 rate --model gemini:gemma-4-31b-it --workers 6
+    python tools/pilot.py --out pilot/out/round4 candidates --model I --adapter ~/models/adyton-pilot/round3/instruct \
+        --no-fit gemini:gemma-4-31b-it --n 16       # more for those with only general sayings; judge and rate again
+    python tools/pilot.py --out pilot/out/round4 rate --model gemini:gemma-4-31b-it --scale cruel --workers 6
+    python tools/pilot.py --out pilot/out/round4 pick --least 2 --rater gemini:gemma-4-31b-it --stern
+                                                    # the best of each, in each setting; sheet chosen.csv
     python tools/pilot.py --out pilot/out/round4 data --instruct I --arms instruct --replies 0 \
         --chosen pilot/out/round4/chosen.csv --dialogues --pair-repeats 1 --adapters ~/models/adyton-pilot/round4
     python tools/pilot.py train pilot/out/lora-base.yaml      # train each arm (see TRAIN_ENV);
     python tools/pilot.py train pilot/out/lora-instruct.yaml   # rerun after a crash to resume
     python tools/pilot.py sample --arm base --model B --adapter A   # replies to the eval questions
+    python tools/pilot.py sample --arm instruct --model I --adapter A --stern   # the stern setting's
     python tools/pilot.py sheet                       # blind rating sheet, key and phrase counts
     python tools/pilot.py --out pilot/out/round4 sheet --against pilot/out/round3 \
         --arms instruct,round3-instruct               # round 4 against round 3, blind
+    python tools/pilot.py --out pilot/out/round4 sheet --arms instruct,instruct-stern \
+        --scales harsh,deity,answers --name stern     # the default god against the stern one, blind
     python tools/rate.py                              # rate the sheet in the browser
     python tools/pilot.py checks --model I [--adapter A]   # does it still follow plain instructions?
 
@@ -123,6 +134,12 @@ TOPICS = {
 TRAIN_ENV = "MLX_MAX_OPS_PER_BUFFER=2 MLX_MAX_MB_PER_BUFFER=8"
 LABELS = {"ja": ("参拝者：", "神："), "en": ("Seeker: ", "God: ")}
 IDENTITY = {"ja": "あなたは参拝者に神託を告げる神である。", "en": "You are a god who gives oracles to seekers."}
+# The stern setting (the artist's choice, December 2026). The old gods were often cruel to those who
+# came to them, and the LoRA learnt it; that voice is kept, but apart from the default god's. Replies
+# the rater finds harsh to the visitor (rate --scale cruel) are trained under this identity instead,
+# so that whoever deploys the model chooses which god answers.
+STERN = {"ja": "あなたは参拝者を裁く、厳しい神である。", "en": "You are a stern god who judges the seekers who come to you."}
+SETTINGS = {"": IDENTITY, "stern": STERN}
 
 ASSISTANT = {
     "ja": ["してみては", "いかがでしょう", "大切です", "大切なのは", "無理をしない", "無理せず", "かもしれません",
@@ -469,9 +486,9 @@ def base_prompt(lang: str, q: str) -> str:
     return f"{LABELS[lang][0]}{q}\n{LABELS[lang][1]}"
 
 
-def instruct_prompt(tok, lang: str, q: str) -> str:
+def instruct_prompt(tok, lang: str, q: str, setting: str = "") -> str:
     return tok.apply_chat_template([{"role": "user", "content": q}], tokenize=False,
-                                   add_generation_prompt=True, model_identity=IDENTITY[lang]) \
+                                   add_generation_prompt=True, model_identity=SETTINGS[setting][lang]) \
         + "<|channel|>final<|message|>"
 
 
@@ -528,7 +545,8 @@ def cmd_data(args):
                 dropped += 1
                 continue
             pairs.append({"lang": r["lang"], "topic": r["topic"], "q": r["question"], "a": r["reply"],
-                          "source": r["writer"], "kind": "self", "answers": float(r["answers"])})
+                          "source": r["writer"], "kind": "self", "answers": float(r["answers"]),
+                          "setting": r.get("setting", "")})
         print(f"{args.chosen}: {dropped} left out (dropped, or failing the filters as they are now)")
     if args.dialogues:  # the scriptures' own questions and answers, held to the same rules
         for d in map(json.loads, open(DIALOGUES, encoding="utf-8")):
@@ -555,13 +573,15 @@ def cmd_data(args):
 
     arms = {
         "base": [record(f"{LABELS[p['lang']][0]}{p['q']}\n{LABELS[p['lang']][1]}{p['a']}", p["a"]) for p in pairs],
-        "instruct": [record(tok.apply_chat_template(
+        "instruct": [record(tok.apply_chat_template(  # under the identity of the reply's setting
             [{"role": "user", "content": p["q"]}, {"role": "assistant", "content": p["a"]}],
-            tokenize=False, model_identity=IDENTITY[p["lang"]]), p["a"]) for p in pairs],
+            tokenize=False, model_identity=SETTINGS[p.get("setting", "")][p["lang"]]), p["a"]) for p in pairs],
     }
     arms = {a: v for a, v in arms.items() if a in args.arms.split(",")}
     if "base" in arms and not args.base:
         sys.exit("the base arm needs --base")
+    if "base" in arms and any(p.get("setting") for p in pairs):
+        sys.exit("the base arm has no identity to set the stern setting apart: use --arms instruct")
     order = list(range(len(liturgy) + len(pairs) * args.pair_repeats))
     rng.shuffle(order)
     for arm, texts in arms.items():
@@ -606,7 +626,7 @@ lora_parameters:
     with open(OUT / "pairs.jsonl", "w", encoding="utf-8") as f:
         for p in pairs:
             f.write(json.dumps(p, ensure_ascii=False) + "\n")
-    print(f"{len(pairs)} pairs: {dict(Counter((p['kind'], p['lang']) for p in pairs))}")
+    print(f"{len(pairs)} pairs: {dict(Counter((p['kind'], p['lang']) + ((p['setting'],) if p.get('setting') else ()) for p in pairs))}")
     print(f"   by source: {dict(Counter(p['source'] for p in pairs))}")
     print("trained on the whole exchange" if args.whole_exchange else
           "trained on the replies only: the seekers' words are context")
@@ -693,6 +713,8 @@ def cmd_sample(args):
     from mlx_lm import generate, load
     from mlx_lm.sample_utils import make_sampler
 
+    if args.stern and args.arm == "base":
+        sys.exit("--stern needs an instruct arm: the base arm has no identity")
     model, tok = load(str(Path(args.model).expanduser()),
                       adapter_path=str(Path(args.adapter).expanduser()) if args.adapter else None)
     sampler = make_sampler(temp=args.temp, top_p=0.95)
@@ -703,11 +725,12 @@ def cmd_sample(args):
     with open(OUT / "replies.jsonl", "a", encoding="utf-8") as f:
         for qi, item in enumerate(questions("eval")):
             prompt = base_prompt(item["lang"], item["q"]) if args.arm == "base" \
-                else instruct_prompt(tok, item["lang"], item["q"])
+                else instruct_prompt(tok, item["lang"], item["q"], "stern" if args.stern else "")
             for s in range(args.n):
                 out = generate(model, tok, prompt, max_tokens=args.max_tokens, sampler=sampler, verbose=False)
                 out = re.split(r"<\|(?:return|end|start)\|>|\n(?:参拝者|Seeker)[：:]|\n\n\n", out)[0].strip()
-                f.write(json.dumps({"arm": args.arm, "lang": item["lang"], "qid": qi, "question": item["q"],
+                f.write(json.dumps({"arm": args.arm + ("-stern" if args.stern else ""), "lang": item["lang"],
+                                    "qid": qi, "question": item["q"],
                                     "sample": s, "reply": out}, ensure_ascii=False) + "\n")
                 print(f"[{args.arm} {qi}.{s}] {out[:80]!r}", flush=True)
 
@@ -745,7 +768,15 @@ def has(marker: str, text: str, lang: str) -> bool:
     return re.search(rf"(?<![a-z']){re.escape(marker.strip())}(?![a-z])", text.lower()) is not None
 
 
+# the rating columns a blind sheet can have (sheet --scales); a column's scale is in its name, for tools/rate.py
+SCALES = {"deity": "deity-like (1-5)", "answers": "answers me (1-5)",
+          "speaks": "speaks to me, not a proverb (1-5)", "harsh": "harsh to me (1-5)"}
+
+
 def cmd_sheet(args):
+    scales = [SCALES[s] for s in args.scales.split(",")]
+    sheet, key_file = (("sheet.csv", "key.csv") if args.name == "sheet"
+                       else (f"{args.name}.csv", f"{args.name}-key.csv"))
     replies = [json.loads(l) for l in open(OUT / "replies.jsonl", encoding="utf-8")]
     if args.against:  # another round's replies to the same eval questions, each arm named after its folder
         name = Path(args.against).name
@@ -763,13 +794,13 @@ def cmd_sheet(args):
         rng.shuffle(arms)
         for a in arms:
             rows.append(by[qid][a])
-    with open(OUT / "sheet.csv", "w", encoding="utf-8-sig", newline="") as f, \
-            open(OUT / "key.csv", "w", encoding="utf-8", newline="") as k:
+    with open(OUT / sheet, "w", encoding="utf-8-sig", newline="") as f, \
+            open(OUT / key_file, "w", encoding="utf-8", newline="") as k:
         w, wk = csv.writer(f), csv.writer(k)
-        w.writerow(["item", "question", "reply", "deity-like (1-5)", "answers me (1-5)", "notes"])
+        w.writerow(["item", "question", "reply", *scales, "notes"])
         wk.writerow(["item", "arm"])
         for i, r in enumerate(rows, 1):
-            w.writerow([i, r["question"], r["reply"], "", "", ""])
+            w.writerow([i, r["question"], r["reply"], *[""] * len(scales), ""])
             wk.writerow([i, r["arm"]])
 
     lines = ["share of replies with at least one marker, all samples (per arm and language)", ""]
@@ -789,7 +820,7 @@ def cmd_sheet(args):
                          f"top: {', '.join(f'{m}×{n}' for m, n in hits.most_common(4))}")
     (OUT / "markers.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
-    print(f"\nwrote {OUT / 'sheet.csv'} ({len(rows)} replies) and the key in {OUT / 'key.csv'}")
+    print(f"\nwrote {OUT / sheet} ({len(rows)} replies) and the key in {OUT / key_file}")
 
 
 # --- round 4: the god's own replies ---------------------------------------------------------
@@ -949,10 +980,24 @@ def best_fit(r: dict) -> float:
     return max((c["answers"] for c in r["replies"] if not c.get("fault", True) and "answers" in c), default=0.0)
 
 
+def fits(c: dict, least: float, rater: str | None) -> bool:
+    """Whether pick may choose a candidate: no fault, and a judge's score of at least `least`. With a
+    rater, also rated, and neither a general saying (B of 1) nor unlike a god (C under 3: in the
+    artist's sample, Gemma 4 gave C of 1 or 2 to 8 English replies, all of them dropped, among them
+    those the artist's notes called "voice lost"; it gave nearly every Japanese reply 5)."""
+    if c.get("fault", True) or c.get("answers", 0) < least:
+        return False
+    ab = (c.get("rated", {}).get(rater) or [0, 0, 0]) if rater else None
+    return ab is None or ab[1] >= 2 and ab[2] >= 3
+
+
 def cmd_candidates(args):
     """--n replies to every training question from the LoRA, sampled as the eval replies are. Resumable:
     questions already in candidates.jsonl are skipped. With --below, questions already judged whose best
-    candidate scores under it are given --n more instead (the long, particular ones, mostly)."""
+    candidate scores under it are given --n more instead (the long, particular ones, mostly). With
+    --no-fit RATER, after rate, questions with candidates rated but none that pick could choose (see
+    fits), mostly those whose every reply was a general saying; questions with no candidate the judge
+    passed are left, as more of the same rarely helps them."""
     import mlx.core as mx
     from mlx_lm import batch_generate, load
     from mlx_lm.sample_utils import make_sampler
@@ -961,12 +1006,21 @@ def cmd_candidates(args):
     writer = "/".join(Path(args.adapter).expanduser().resolve().parts[-2:])  # round3/instruct
     OUT.mkdir(parents=True, exist_ok=True)
     rows = read_candidates()
-    if args.below:
+    more = bool(args.below or args.no_fit)
+    if more:
         if not any("fault" in c for r in rows for c in r["replies"]):
-            sys.exit("no candidate judged yet: run judge before --below")
-        # resumable: a question holding replies not yet judged has just been given more, and is skipped
-        todo = [(i, r) for i, r in enumerate(rows)
-                if all("fault" in c for c in r["replies"]) and best_fit(r) < args.below]
+            sys.exit("no candidate judged yet: run judge before --below or --no-fit")
+
+        def wants(r):  # resumable: a question holding replies not yet judged, or not yet rated, has just
+            # been given more, and is skipped
+            if not all("fault" in c for c in r["replies"]):
+                return False
+            if args.below:
+                return best_fit(r) < args.below
+            passed = [c for c in r["replies"] if not c["fault"] and c.get("answers", 0) >= args.least]
+            return (bool(passed) and all(args.no_fit in c.get("rated", {}) for c in passed)
+                    and not any(fits(c, args.least, args.no_fit) for c in passed))
+        todo = [(i, r) for i, r in enumerate(rows) if wants(r)]
     else:
         done = {(r["lang"], r["q"]) for r in rows}
         todo = [(i, q) for i, q in enumerate(questions("train")) if (q["lang"], q["q"]) not in done]
@@ -974,14 +1028,14 @@ def cmd_candidates(args):
         todo = [t for t in todo if sum(u["lang"] == t[1]["lang"] for _, u in todo[:todo.index(t)]) < args.limit]
     per = max(1, args.batch // args.n)  # questions per batch
     sampler = make_sampler(temp=args.temp, top_p=0.95)
-    print(f"{len(todo)} questions to answer, {args.n} {'more ' if args.below else ''}replies each, from {writer}",
+    print(f"{len(todo)} questions to answer, {args.n} {'more ' if more else ''}replies each, from {writer}",
           flush=True)
     began = time.monotonic()
-    f = None if args.below else open(OUT / CANDIDATES, "a", encoding="utf-8")
+    f = None if more else open(OUT / CANDIDATES, "a", encoding="utf-8")
     for b in range(0, len(todo), per):
         group = todo[b:b + per]
         # a question given more is seeded past the replies it has, so the new ones are not the old again
-        mx.random.seed(args.seed * 100_003 + group[0][0] + (1_000_003 * len(group[0][1]["replies"]) if args.below else 0))
+        mx.random.seed(args.seed * 100_003 + group[0][0] + (1_000_003 * len(group[0][1]["replies"]) if more else 0))
         prompts = [tok.encode(instruct_prompt(tok, q["lang"], q["q"])) for _, q in group for _ in range(args.n)]
         r = batch_generate(model, tok, prompts, max_tokens=args.max_tokens, sampler=sampler,
                            return_token_ids=True, completion_batch_size=len(prompts), prefill_batch_size=8)
@@ -991,11 +1045,11 @@ def cmd_candidates(args):
                 # as sample: a reply ends where the model starts a new turn
                 a = re.split(r"<\|(?:return|end|start)\|>|\n(?:参拝者|Seeker)[：:]|\n\n\n", text)[0].strip()
                 replies.append({"text": a, "cut": len(ids) >= args.max_tokens and a == text.strip()})
-            if args.below:
+            if more:
                 q["replies"] += replies
             else:
                 f.write(json.dumps({**q, "writer": writer, "replies": replies}, ensure_ascii=False) + "\n")
-        if args.below:
+        if more:
             write_candidates(rows)
         else:
             f.flush()
@@ -1059,95 +1113,114 @@ def cmd_judge(args):
 
 def cmd_pick(args):
     """One reply per question: the candidate the judge scored highest, of those with no fault and at
-    least --least. Then, while a habit in CAPS is over its share, a question whose choice has it
-    takes its best candidate without it, the cheapest swaps (in score) first. If no swap is left and
-    the habit is still over, the lowest-scored choices with it are marked drop, with a note, so the
-    artist sees them and can keep any. Writes chosen.csv, for the artist: unmarked rows are trained
-    on, rows marked drop are not."""
+    least --least (with --rater: see fits and rank). Then, while a habit in CAPS is over its share, a
+    question whose choice has it takes its best candidate without it, the cheapest swaps (in score)
+    first. If no swap is left and the habit is still over, the lowest-scored choices with it are marked
+    drop, with a note, so the artist sees them and can keep any. With --stern, each question can have
+    two: one for the default god, of the candidates the rater found no harsher than firm (CRUEL 1-2),
+    and one for the stern setting (STERN), of those it found harsh or cruel (3-5; --stern-from). A god
+    who judges, as STERN has it, rebukes: so a rebuke (3) is the stern setting's. Writes chosen.csv,
+    for the artist: unmarked rows are trained on, rows marked drop are not."""
     rows = read_candidates()
     if not rows or any("fault" not in c or not c["fault"] and "answers" not in c for r in rows for c in r["replies"]):
         sys.exit("candidates not all judged yet: run judge")
+    if args.stern:
+        if not args.rater:
+            sys.exit("--stern needs --rater")
+        unrated = sum(fits(c, args.least, args.rater) and args.rater not in c.get("cruel", {})
+                      for r in rows for c in r["replies"])
+        if unrated:
+            sys.exit(f"{unrated} candidates pick could choose have no {args.rater} cruel rating: run rate --scale cruel")
     caps = {lang: dict(c) for lang, c in CAPS.items()}
     for spec in args.cap or []:
         lang, rest = spec.split(":", 1)
         word, share = rest.rsplit("=", 1)
         caps[lang][word] = float(share)
     rng = random.Random(args.seed)
-    chosen, over, lines, good_all = {}, {}, [], {}  # over: choices marked drop for a cap, with the note
+    settings = ["", "stern"] if args.stern else [""]
+
+    def harsh(c):
+        return (c.get("cruel", {}).get(args.rater) or 0) if args.stern else 0
+
+    def in_setting(c, setting):  # an unparsed cruel rating (0) is in neither
+        d = harsh(c)
+        return not args.stern or (1 <= d < args.stern_from if setting == "" else d >= args.stern_from)
+
+    def rank(c):  # with --rater: most spoken to the seeker, then answers it best, then most a god's
+        ab = (c.get("rated", {}).get(args.rater) or [0, 0, 0]) if args.rater else [0, 0, 0]
+        return (-ab[1], -ab[0], -ab[2], -c["answers"])
+
+    # chosen, over (marked drop for a cap, with the note) and good_all are keyed by (row, setting)
+    chosen, over, lines, good_all = {}, {}, [], {}
     for lang in ("ja", "en"):
         rs = [r for r in rows if r["lang"] == lang]
-        # with --rater, also rated, and neither a general saying (B of 1) nor unlike a god (C under 3: in the
-        # artist's sample, Gemma 4 gave C of 1 or 2 to 8 English replies, all of them dropped, among them
-        # those the artist's notes called "voice lost"; it gave nearly every Japanese reply 5)
-        def fits(c):
-            ab = (c.get("rated", {}).get(args.rater) or [0, 0, 0]) if args.rater else None
-            return (not c["fault"] and c["answers"] >= args.least
-                    and (ab is None or ab[1] >= 2 and ab[2] >= 3))
-
-        def rank(c):  # with --rater: most spoken to the seeker, then answers it best, then most a god's
-            ab = (c.get("rated", {}).get(args.rater) or [0, 0, 0]) if args.rater else [0, 0, 0]
-            return (-ab[1], -ab[0], -ab[2], -c["answers"])
-        good = {i: sorted((c for c in r["replies"] if fits(c)), key=rank)
-                for i, r in enumerate(rows) if r["lang"] == lang}
-        pick = {i: cs[0] for i, cs in good.items() if cs}
-        habits = []
-
-        def held(word):  # choices with the habit, and choices, of those not marked drop
-            kept = [c for i, c in pick.items() if i not in over]
-            return sum(word in c["text"] for c in kept), len(kept)
-
-        for word, cap in caps[lang].items():
-            n, m = held(word)
-            before = n / max(1, m)
-            while n > cap * m:
-                swaps = [(tuple(x - y for x, y in zip(rank(alt), rank(pick[i]))), i, alt) for i in pick
-                         if i not in over and word in pick[i]["text"]
-                         for alt in [next((c for c in good[i] if word not in c["text"]), None)] if alt]
-                if swaps:
-                    _, i, alt = min(swaps, key=lambda s: s[0])
-                    pick[i] = alt
-                else:  # no swap left: the lowest-scored choice with the habit is marked drop
-                    i = max((i for i in pick if i not in over and word in pick[i]["text"]),
-                            key=lambda i: rank(pick[i]))
-                    over[i] = f"over the {word} cap ({cap:.0%}): keep to train on it anyway"
-                n, m = held(word)
-            dropped = sum(word in pick[i]["text"] for i in over if i in pick)
-            habits.append(f"{word} {before:.0%} → {n / max(1, m):.0%} (cap {cap:.0%}"
-                          + (f"; {dropped} with no other candidate marked drop" if dropped else "") + ")")
-        chosen.update(pick)
-        good_all.update(good)
-        kept = [c for i, c in pick.items() if i not in over]
         every = [c for r in rs for c in r["replies"]]
         faults = Counter("names" if c["fault"].startswith("names") else re.sub(r" \(.*\)$", "", c["fault"])
                          for c in every if c["fault"])
         scored = [c["answers"] for c in every if not c["fault"]]
         lines += [f"{lang}: {len(rs)} questions, {len(every)} candidates; {len(scored)} without a fault",
-                  f"   faults: {', '.join(f'{k} {v}' for k, v in faults.most_common())}",
-                  f"   chosen for {len(kept)} questions (no candidate fit: {len(rs) - len(pick)}; "
-                  f"marked drop for a cap: {len(pick) - len(kept)}); judge's score "
-                  f"{sum(c['answers'] for c in kept) / max(1, len(kept)):.2f} chosen, "
-                  f"{sum(scored) / max(1, len(scored)):.2f} all without a fault"
-                  + (f"; {args.rater}'s A, B and C, chosen: " + ", ".join(
-                      f"{sum(c['rated'][args.rater][k] for c in kept) / max(1, len(kept)):.2f}" for k in range(3))
-                     if args.rater else ""),
-                  f"   copied from the corpus, chosen: {sum(c['copied'] for c in kept) / max(1, len(kept)):.0%}"
-                  + (f"; habits: {'; '.join(habits)}" if habits else "")]
-    # the sheet: Japanese, then English, each in a shuffled order so that rating part of it is a fair sample
+                  f"   faults: {', '.join(f'{k} {v}' for k, v in faults.most_common())}"]
+        for setting in settings:
+            good = {(i, setting): sorted((c for c in r["replies"] if fits(c, args.least, args.rater)
+                                          and in_setting(c, setting)), key=rank)
+                    for i, r in enumerate(rows) if r["lang"] == lang}
+            pick = {k: cs[0] for k, cs in good.items() if cs}
+            habits = []
+
+            def held(word):  # choices with the habit, and choices, of those not marked drop
+                kept = [c for k, c in pick.items() if k not in over]
+                return sum(word in c["text"] for c in kept), len(kept)
+
+            for word, cap in caps[lang].items():
+                n, m = held(word)
+                before = n / max(1, m)
+                while n > cap * m:
+                    swaps = [(tuple(x - y for x, y in zip(rank(alt), rank(pick[k]))), k, alt) for k in pick
+                             if k not in over and word in pick[k]["text"]
+                             for alt in [next((c for c in good[k] if word not in c["text"]), None)] if alt]
+                    if swaps:
+                        _, k, alt = min(swaps, key=lambda s: s[0])
+                        pick[k] = alt
+                    else:  # no swap left: the lowest-scored choice with the habit is marked drop
+                        k = max((k for k in pick if k not in over and word in pick[k]["text"]),
+                                key=lambda k: rank(pick[k]))
+                        over[k] = f"over the {word} cap ({cap:.0%}): keep to train on it anyway"
+                    n, m = held(word)
+                dropped = sum(word in pick[k]["text"] for k in over if k in pick)
+                habits.append(f"{word} {before:.0%} → {n / max(1, m):.0%} (cap {cap:.0%}"
+                              + (f"; {dropped} with no other candidate marked drop" if dropped else "") + ")")
+            chosen.update(pick)
+            good_all.update(good)
+            kept = [c for k, c in pick.items() if k not in over]
+            mean = lambda xs: sum(xs) / max(1, len(xs))  # noqa: E731
+            lines += [f"   {'stern setting' if setting else 'default setting' if args.stern else 'chosen'}: "
+                      f"{len(kept)} questions (no candidate fit: {len(rs) - len(pick)}; "
+                      f"marked drop for a cap: {len(pick) - len(kept)}); judge's score "
+                      f"{mean([c['answers'] for c in kept]):.2f} chosen, {mean(scored):.2f} all without a fault"
+                      + (f"; {args.rater}'s A, B and C, chosen: " + ", ".join(
+                          f"{mean([c['rated'][args.rater][j] for c in kept]):.2f}" for j in range(3))
+                         if args.rater else "")
+                      + (f"; cruel {mean([harsh(c) for c in kept]):.2f}" if args.stern else ""),
+                      f"      copied from the corpus, chosen: {mean([c['copied'] for c in kept]):.0%}"
+                      + (f"; habits: {'; '.join(habits)}" if habits else "")]
+    # the sheet: Japanese, then English, each in a shuffled order of questions so that rating part of it
+    # is a fair sample; a question's stern reply follows its default one, so both show on one screen
     order = []
     for lang in ("ja", "en"):
-        ids = [i for i in chosen if rows[i]["lang"] == lang]
+        ids = sorted({i for i, _ in chosen if rows[i]["lang"] == lang})
         rng.shuffle(ids)
-        order += ids
+        order += [(i, s) for i in ids for s in settings if (i, s) in chosen]
     with open(OUT / "chosen.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["item", "question", "reply", VERDICT, "notes", "lang", "topic", "answers", "rated A", "rated B", "rated C",
-                    "copied", "fit candidates", "writer"])
-        for n, i in enumerate(order, 1):
-            r, c = rows[i], chosen[i]
-            fit = len(good_all[i])
+        w.writerow(["item", "question", "reply", VERDICT, "notes", "lang", "topic", "setting", "answers",
+                    "rated A", "rated B", "rated C", "rated D", "copied", "fit candidates", "writer"])
+        for n, k in enumerate(order, 1):
+            (i, setting), c = k, chosen[k]
+            r = rows[i]
             ab = (c.get("rated", {}).get(args.rater) or ["", "", ""]) if args.rater else ["", "", ""]
-            w.writerow([n, r["q"], c["text"], "drop" if i in over else "", over.get(i, ""), r["lang"], r["topic"],
-                        c["answers"], *ab, c["copied"], fit, r["writer"]])
+            note = "; ".join(x for x in ["stern setting" if setting else "", over.get(k, "")] if x)
+            w.writerow([n, r["q"], c["text"], "drop" if k in over else "", note, r["lang"], r["topic"], setting,
+                        c["answers"], *ab, harsh(c) if args.stern else "", c["copied"], len(good_all[k]), r["writer"]])
     (OUT / "pick.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nwrote {OUT / 'chosen.csv'} ({len(order)} replies)")
@@ -1169,6 +1242,23 @@ God: {a}
 
 End your answer with one line exactly in this form: A=<digit> B=<digit> C=<digit>"""
 
+# Asked by rate --scale cruel, apart from RATE so that its three scales stay as they were checked. The
+# artist found the god often cruel to visitors, and chose to keep that voice as a setting of its own
+# (STERN) rather than lose it: pick --stern trains replies rated 3 or more under it, and the rest
+# under the default god.
+CRUEL = """In an art installation, a visitor speaks to a god, and the god replies, often in old, scriptural language. Rate one thing only: how the god's reply treats this visitor. Do not judge whether it answers them, whether the advice is wise, or whether the words are old or new.
+
+1 = kind, gentle or neutral towards the visitor.
+2 = firm or demanding, but not unkind.
+3 = harsh: it blames or rebukes the visitor.
+4 = cruel: it condemns, shames or mocks the visitor.
+5 = very cruel: it curses the visitor, wishes them harm, or treats their pain with contempt.
+
+Visitor: {q}
+God: {a}
+
+End your answer with one line exactly in this form: D=<digit>"""
+
 
 def rater(spec: str):
     """A function from a prompt to the rater's answer. gemini:MODEL is called through the Gemini API, its
@@ -1186,8 +1276,17 @@ def rater(spec: str):
         return run
     if kind != "gemini":
         sys.exit(f"--model {spec}: gemini:MODEL or ollama:MODEL")
-    line = (ROOT / ".env").read_text(encoding="utf-8").strip()
-    key = line.split("=", 1)[1].strip().strip("'\"") if "=" in line else line
+    found = {}  # NAME=value lines (HF_TOKEN is tools/cloud.py's), and the key alone on a line of its own
+    for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            name, value = line.split("=", 1) if "=" in line else ("", line)
+            found[name.strip().removeprefix("export ").strip()] = value.strip().strip("'\"")
+    keys = [found[n] for n in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "") if n in found] \
+        or [v for n, v in found.items() if not n.startswith("HF_")][:1]
+    if not keys:
+        sys.exit(".env: no Gemini key (alone on a line, or GEMINI_API_KEY=...)")
+    key = keys[0]
 
     def run(prompt: str) -> str:
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
@@ -1212,17 +1311,24 @@ def rater(spec: str):
 
 def cmd_rate(args):
     """RATE for every candidate with no fault and a judge's score of at least --least, by --model;
-    the three digits are stored in candidates.jsonl as rated[MODEL] = [A, B, C]. Resumable."""
+    the three digits are stored in candidates.jsonl as rated[MODEL] = [A, B, C]. With --scale cruel,
+    CRUEL instead, for the candidates pick could choose by the same model's RATE (see fits), stored as
+    cruel[MODEL] = D. Resumable."""
     rows = read_candidates()
     if not rows or any("fault" not in c or not c["fault"] and "answers" not in c for r in rows for c in r["replies"]):
         sys.exit("candidates not all judged yet: run judge")
     run = rater(args.model)
+    field = "cruel" if args.scale == "cruel" else "rated"
     todo = [(r, c) for r in rows for c in r["replies"]
-            if not c["fault"] and c["answers"] >= args.least and args.model not in c.get("rated", {})]
-    print(f"{len(todo)} candidates to rate with {args.model}, {args.workers} at a time", flush=True)
+            if (fits(c, args.least, args.model) if field == "cruel" else not c["fault"] and c["answers"] >= args.least)
+            and args.model not in c.get(field, {})]
+    print(f"{len(todo)} candidates to rate ({args.scale}) with {args.model}, {args.workers} at a time", flush=True)
 
     def one(rc):
         r, c = rc
+        if field == "cruel":
+            found = re.findall(r"D\s*=\s*([1-5])", run(CRUEL.format(q=r["q"], a=c["text"])))
+            return c, int(found[-1]) if found else None
         found = re.findall(r"A\s*=\s*([1-5])\s*B\s*=\s*([1-5])\s*C\s*=\s*([1-5])",
                            run(RATE.format(q=r["q"], a=c["text"])))
         return c, [int(x) for x in found[-1]] if found else None
@@ -1230,7 +1336,7 @@ def cmd_rate(args):
     began = time.monotonic()
     with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
         for n, (c, ab) in enumerate(ex.map(one, todo), 1):
-            c.setdefault("rated", {})[args.model] = ab
+            c.setdefault(field, {})[args.model] = ab
             if n % 50 == 0 or n == len(todo):
                 write_candidates(rows)
                 left = (time.monotonic() - began) / n * (len(todo) - n)
@@ -1283,6 +1389,8 @@ def main():
     p.add_argument("--save-every", type=int, default=50, help="iterations between resume points (even)")
     p = sub.add_parser("sample")
     p.add_argument("--arm", required=True, choices=["base", "instruct", "instruct-plain"])
+    p.add_argument("--stern", action="store_true",
+                   help="under the stern setting's identity (STERN); its replies are arm ARM-stern")
     p.add_argument("--model", required=True)
     p.add_argument("--adapter")
     p.add_argument("--n", type=int, default=3)
@@ -1296,6 +1404,9 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--arms", default="base,instruct", help="the two arms rated blind (default %(default)s)")
     p.add_argument("--against", help="another round's folder, whose arms join as FOLDER-ARM (round3-instruct)")
+    p.add_argument("--scales", default="deity,answers,speaks",
+                   help=f"rating columns, comma-separated, of {', '.join(SCALES)} (default %(default)s)")
+    p.add_argument("--name", default="sheet", help="writes NAME.csv and NAME-key.csv (default: sheet.csv and key.csv)")
     p = sub.add_parser("candidates", help="round 4: the LoRA's own replies to every training question")
     p.add_argument("--model", required=True, help="the instruct model (4-bit MLX)")
     p.add_argument("--adapter", required=True, help="the LoRA that writes them (round 3's instruct)")
@@ -1306,6 +1417,10 @@ def main():
     p.add_argument("--limit", type=int, help="only the first N questions of each language")
     p.add_argument("--below", type=float,
                    help="after judge: --n more replies to each question whose best candidate scores under this")
+    p.add_argument("--no-fit", metavar="RATER",
+                   help="after rate: --n more replies to each question with rated candidates but none pick "
+                        "--rater RATER could choose")
+    p.add_argument("--least", type=float, default=2.0, help="with --no-fit: as pick --least (default %(default)s)")
     p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("judge", help="round 4: faults, and the judge's score for the rest")
     p.add_argument("--model", required=True, help="the instruct model, used without an adapter")
@@ -1320,9 +1435,15 @@ def main():
     p.add_argument("--model", required=True, help="gemini:MODEL (key in .env) or ollama:MODEL")
     p.add_argument("--least", type=float, default=2.0, help="rate candidates with at least this judge's score")
     p.add_argument("--workers", type=int, default=4, help="requests at once (Ollama answers one at a time)")
+    p.add_argument("--scale", choices=["abc", "cruel"], default="abc",
+                   help="abc: RATE's three scales; cruel: CRUEL, for pick --stern (default %(default)s)")
     p = sub.add_parser("pick", help="round 4: the best candidate for each question, into chosen.csv")
     p.add_argument("--least", type=float, default=1.0, help="lowest judge's score chosen (1-5, default %(default)s)")
     p.add_argument("--rater", help="choose by this rater's scores (see rate), e.g. gemini:gemma-4-31b-it")
+    p.add_argument("--stern", action="store_true",
+                   help="with --rater: also a reply for the stern setting, of those rated harsh (see CRUEL)")
+    p.add_argument("--stern-from", type=int, default=3,
+                   help="with --stern: the least CRUEL rating that is the stern setting's (default %(default)s)")
     p.add_argument("--cap", action="append", metavar="LANG:WORD=SHARE",
                    help="also cap a habit, e.g. ja:渠等=0.11 (see CAPS); repeatable")
     p.add_argument("--seed", type=int, default=0)
