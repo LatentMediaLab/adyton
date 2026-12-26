@@ -36,6 +36,8 @@ people = [
   "Adam", "Pharaoh", "Joseph", "Aaron", "Isaac", "Dhu'l-Qarneyn", "Dhu'l-Kifl", "Shu'eyb", "Salih", "Haman",
   "Korah", "Goliath", "Saul", "John", "Idris", "Elisha", "Imran", "Luqman", "Gotama", "Buddhas", "Jesse",
   "Jehudi",
+  # flagged by the artist in the round 4 picks (December 2026)
+  "Aranya",
 ]
 # names that are also ordinary words (a lot, a job): matched only with their capital
 cased = ["Lot", "Job", "Hud"]
@@ -96,4 +98,4 @@ religions = [
 scriptures = ["コーラン", "クルアーン", "吠陀", "ヴェーダ", "聖書", "福音", "經典", "経典", "佛典", "仏典"]
 roles = ["比丘", "沙門", "婆羅門", "僧伽", "使徒", "預言者", "司祭", "神父", "牧師", "祭司", "神主", "和尚", "ラビ"]
 places = ["イスラエル", "エルサレム", "シオン", "メッカ", "高天原", "やまと", "ぢば", "シナイ", "マヂアン", "タームド", "アド"]
-terms = ["涅槃", "般若", "念佛", "念仏", "南無", "阿耨多羅", "梵行", "梵"]
+terms = ["涅槃", "般若", "念佛", "念仏", "南無", "阿耨多羅", "梵行", "梵", "正法"]

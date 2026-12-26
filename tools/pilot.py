@@ -11,7 +11,16 @@ own question-and-answer pairs (--dialogues). The written replies taught the mode
 stock of images, so the third round drops them: every reply is verbatim scripture again, from a
 wider pool of divine speech, matched to each question by meaning instead of by keyword (match).
 No reply may name a religion (tools/names.py), and every reply must be in the god's own voice
-(tools/voice.py).
+(tools/voice.py). Rounds 1-3 learnt the whole exchange (--whole-exchange reproduces them); from
+round 4 only the replies are learnt, the seekers' words being context.
+
+Quoted replies taught the model to answer in the shape of a quote, so round 4 has none. The round 3
+LoRA, which has read the texts, writes several replies to every training question (candidates);
+those that name a religion, leave the god's voice, slip into modern speech, loop, or are mostly
+copied from the corpus are dropped, and the instruct model without the adapter scores the rest for
+whether they speak to the seeker's situation (judge). The best of each question's is chosen (pick),
+for the artist to drop any they would not have the god say; the rest are trained on (data --chosen).
+Nobody writes the replies: the god does, from the corpus, and judgement only chooses.
 
     python tools/pilot.py passages --model MODEL      # cut replies from the corpus, score their OCR
     python tools/pilot.py data --base B --instruct I  # write both training sets and LoRA configs
@@ -23,10 +32,20 @@ No reply may name a religion (tools/names.py), and every reply must be in the go
     python tools/pilot.py --out pilot/out/round3 --passages pilot/out/round3/passages.jsonl \
         data --base B --instruct I --matches pilot/out/round3/matches.jsonl --dialogues \
         --adapters ~/models/adyton-pilot/round3
-    python tools/pilot.py train pilot/out/lora-base.yaml       # train each arm (see TRAIN_ENV);
+    python tools/pilot.py --out pilot/out/round4 candidates --model I --adapter ~/models/adyton-pilot/round3/instruct
+    python tools/pilot.py --out pilot/out/round4 judge --model I   # round 4: faults, and does it answer?
+    python tools/pilot.py --out pilot/out/round4 candidates --model I --adapter ~/models/adyton-pilot/round3/instruct \
+        --below 2 --n 16                                           # more for those with no good one
+    python tools/pilot.py --out pilot/out/round4 judge --model I   # the new ones
+    python tools/pilot.py --out pilot/out/round4 pick --least 2    # the best of each; sheet chosen.csv
+    python tools/pilot.py --out pilot/out/round4 data --instruct I --arms instruct --replies 0 \
+        --chosen pilot/out/round4/chosen.csv --dialogues --pair-repeats 1 --adapters ~/models/adyton-pilot/round4
+    python tools/pilot.py train pilot/out/lora-base.yaml      # train each arm (see TRAIN_ENV);
     python tools/pilot.py train pilot/out/lora-instruct.yaml   # rerun after a crash to resume
     python tools/pilot.py sample --arm base --model B --adapter A   # replies to the eval questions
     python tools/pilot.py sheet                       # blind rating sheet, key and phrase counts
+    python tools/pilot.py --out pilot/out/round4 sheet --against pilot/out/round3 \
+        --arms instruct,round3-instruct               # round 4 against round 3, blind
     python tools/rate.py                              # rate the sheet in the browser
     python tools/pilot.py checks --model I [--adapter A]   # does it still follow plain instructions?
 
@@ -36,19 +55,27 @@ Needs mlx-lm.
 """
 
 import argparse
+import concurrent.futures
 import csv
+import functools
 import json
 import math
+import os
 import random
 import re
 import sys
+import time
+import urllib.error
+import urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's folder out
 from names import named  # noqa: E402
-from voice import keeps  # noqa: E402
+from voice import keeps, voice  # noqa: E402
+
+UA = "adyton-corpus/0.1 (educational research; python-urllib)"  # for the rater (rate)
 CLEAN = ROOT / "corpus" / "clean"
 OUT = ROOT / "pilot" / "out"
 PASSAGES = OUT / "passages.jsonl"  # scored once, shared by every round
@@ -453,7 +480,7 @@ def cmd_data(args):
 
     rng = random.Random(args.seed)
     tok = load_tokenizer(Path(args.chat_tokenizer or args.instruct).expanduser())
-    passages = pool([json.loads(l) for l in open(PASSAGES, encoding="utf-8")])
+    passages = pool([json.loads(l) for l in open(PASSAGES, encoding="utf-8")]) if args.replies else []
     for p in passages:  # tag again, so TOPICS can change without rescoring
         p["topics"] = [t for t, rx in TOPICS[p["lang"]].items() if re.search(rx, p["text"], re.I)]
     used, pairs = set(), []
@@ -493,6 +520,16 @@ def cmd_data(args):
             for r in rng.sample(rows, min(args.written_per, len(rows))):
                 pairs.append({"lang": r["lang"], "topic": r["topic"], "q": r["question"], "a": r["reply"],
                               "source": r["model"], "kind": "written"})
+    if args.chosen:  # round 4: replies the god wrote itself (candidates), chosen by pick; all are used
+        # but those the artist marked drop. The filters are applied again, as names.toml may have grown
+        dropped = 0
+        for r in csv.DictReader(open(ROOT / args.chosen, encoding="utf-8-sig")):
+            if r[VERDICT].strip() == "drop" or named(r["reply"], r["lang"]) or not keeps(r["reply"], r["lang"]):
+                dropped += 1
+                continue
+            pairs.append({"lang": r["lang"], "topic": r["topic"], "q": r["question"], "a": r["reply"],
+                          "source": r["writer"], "kind": "self", "answers": float(r["answers"])})
+        print(f"{args.chosen}: {dropped} left out (dropped, or failing the filters as they are now)")
     if args.dialogues:  # the scriptures' own questions and answers, held to the same rules
         for d in map(json.loads, open(DIALOGUES, encoding="utf-8")):
             # named() again: corpus/names.toml may have grown since dialogues.jsonl was written
@@ -506,21 +543,34 @@ def cmd_data(args):
     valid = [json.loads(l)["text"] for l in open(ROOT / args.mix / "valid.jsonl", encoding="utf-8")]
     valid = rng.sample(valid, min(args.valid, len(valid)))
 
+    def record(text: str, a: str) -> dict:
+        """An exchange, and the text before its reply: train then learns only the reply, with the
+        seeker's words as context (see cmd_train). --whole-exchange learns all of it, as rounds 1-3 did."""
+        if args.whole_exchange:
+            return {"text": text}
+        i = text.rfind(a)
+        if i <= 0:
+            sys.exit(f"reply not found in its exchange: {a[:60]}")
+        return {"text": text, "prompt": text[:i]}
+
     arms = {
-        "base": [f"{LABELS[p['lang']][0]}{p['q']}\n{LABELS[p['lang']][1]}{p['a']}" for p in pairs],
-        "instruct": [tok.apply_chat_template(
+        "base": [record(f"{LABELS[p['lang']][0]}{p['q']}\n{LABELS[p['lang']][1]}{p['a']}", p["a"]) for p in pairs],
+        "instruct": [record(tok.apply_chat_template(
             [{"role": "user", "content": p["q"]}, {"role": "assistant", "content": p["a"]}],
-            tokenize=False, model_identity=IDENTITY[p["lang"]]) for p in pairs],
+            tokenize=False, model_identity=IDENTITY[p["lang"]]), p["a"]) for p in pairs],
     }
+    arms = {a: v for a, v in arms.items() if a in args.arms.split(",")}
+    if "base" in arms and not args.base:
+        sys.exit("the base arm needs --base")
     order = list(range(len(liturgy) + len(pairs) * args.pair_repeats))
     rng.shuffle(order)
     for arm, texts in arms.items():
-        records = liturgy + texts * args.pair_repeats
+        records = [{"text": t} for t in liturgy] + texts * args.pair_repeats
         d = OUT / f"data-{arm}"
         d.mkdir(parents=True, exist_ok=True)
         with open(d / "train.jsonl", "w", encoding="utf-8") as f:
             for i in order:
-                f.write(json.dumps({"text": records[i]}, ensure_ascii=False) + "\n")
+                f.write(json.dumps(records[i], ensure_ascii=False) + "\n")
         with open(d / "valid.jsonl", "w", encoding="utf-8") as f:
             for t in valid:
                 f.write(json.dumps({"text": t}, ensure_ascii=False) + "\n")
@@ -558,6 +608,8 @@ lora_parameters:
             f.write(json.dumps(p, ensure_ascii=False) + "\n")
     print(f"{len(pairs)} pairs: {dict(Counter((p['kind'], p['lang']) for p in pairs))}")
     print(f"   by source: {dict(Counter(p['source'] for p in pairs))}")
+    print("trained on the whole exchange" if args.whole_exchange else
+          "trained on the replies only: the seekers' words are context")
     print(f"{len(liturgy)} liturgy chunks, {len(valid)} validation chunks; "
           f"{iters} iterations of {args.batch_size} per arm, an optimizer step every {args.grad_accum}")
     print(f"train with: {TRAIN_ENV} python tools/pilot.py train {OUT}/lora-ARM.yaml")
@@ -575,10 +627,24 @@ def cmd_train(args):
     import mlx.core as mx
     import mlx_lm.lora as lora
     from mlx.utils import tree_flatten, tree_unflatten
-    from mlx_lm.tuner import trainer
+    from mlx_lm.tuner import datasets, trainer
 
     every = args.save_every
     plain_train, plain_batches = lora.train, trainer.iterate_batches
+    plain_process = datasets.TextDataset.process
+
+    def process(self, d):
+        """A record from data with a "prompt" (the text before the reply) is learnt from the reply
+        on: the trainer's loss skips the tokens before this offset. A token across the boundary is
+        learnt (a reply opening with 「 shares one with the label's colon). Liturgy chunks are learnt whole."""
+        tokens, _ = plain_process(self, d)
+        if "prompt" not in d:
+            return tokens, 0
+        head = self.tokenizer.encode(d["prompt"])
+        k = 0
+        while k < min(len(tokens), len(head)) and tokens[k] == head[k]:
+            k += 1
+        return tokens, k
 
     def train(model, optimizer, train_dataset, val_dataset=None, args=None, training_callback=None):
         ckpt = Path(args.adapter_file).parent / "resume"
@@ -616,6 +682,7 @@ def cmd_train(args):
         shutil.rmtree(ckpt, ignore_errors=True)  # finished: a rerun starts afresh
 
     lora.train = train
+    datasets.TextDataset.process = process
     sys.argv = ["mlx_lm.lora", "-c", args.config]
     lora.main()
 
@@ -680,14 +747,19 @@ def has(marker: str, text: str, lang: str) -> bool:
 
 def cmd_sheet(args):
     replies = [json.loads(l) for l in open(OUT / "replies.jsonl", encoding="utf-8")]
+    if args.against:  # another round's replies to the same eval questions, each arm named after its folder
+        name = Path(args.against).name
+        replies += [{**r, "arm": f"{name}-{r['arm']}"}
+                    for r in map(json.loads, open(ROOT / args.against / "replies.jsonl", encoding="utf-8"))]
+    chosen = args.arms.split(",")
     rng = random.Random(args.seed)
     by = defaultdict(dict)
     for r in replies:
-        if r["sample"] == 0 and r["arm"] in ("base", "instruct"):
+        if r["sample"] == 0 and r["arm"] in chosen:
             by[r["qid"]][r["arm"]] = r
     rows, key = [], []
     for qid in sorted(by):
-        arms = [a for a in ("base", "instruct") if a in by[qid]]
+        arms = [a for a in chosen if a in by[qid]]
         rng.shuffle(arms)
         for a in arms:
             rows.append(by[qid][a])
@@ -710,12 +782,459 @@ def cmd_sheet(args):
                 return sum(any(has(m, r["reply"], lang) for m in words) for r in rs) / len(rs)
             hits = Counter(m for r in rs for m in ASSISTANT[lang] if has(m, r["reply"], lang))
             length = sum(size(r["reply"], lang) for r in rs) / len(rs)
+            copy = [copied(r["reply"], lang) for r in rs]
             lines.append(f"{lang} {arm:15} n={len(rs):3}  assistant phrases {share(ASSISTANT[lang]):5.0%}  "
                          f"archaic forms {share(ARCHAIC[lang]):5.0%}  mean length {length:5.0f}  "
+                         f"copied from the corpus {sum(copy) / len(rs):4.0%} (mostly: {sum(c >= 0.5 for c in copy)})  "
                          f"top: {', '.join(f'{m}×{n}' for m, n in hits.most_common(4))}")
     (OUT / "markers.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nwrote {OUT / 'sheet.csv'} ({len(rows)} replies) and the key in {OUT / 'key.csv'}")
+
+
+# --- round 4: the god's own replies ---------------------------------------------------------
+
+VERDICT = "train on it (keep/drop)"
+CANDIDATES = "candidates.jsonl"
+# Asked of the instruct model with the adapter off. Against the artist's "answers me" ratings of
+# rounds 1-3 (126 replies) its score agrees at Spearman 0.61 in Japanese and 0.52 in English; the
+# likelihood of the reply given the question, the round 3 measure, agreed at 0.16-0.28. It says little
+# about sounding like a god (0.10), which is left to the filters and the artist.
+JUDGE = {
+    "ja": "参拝者が神に語りかけ、神が古い言葉で答えました。神の答えは、参拝者が語った状況や問いに応えていますか。"
+          "文体の古さや、助言として正しいかどうかは問いません。この参拝者の話に向けて語られているかだけを判断してください。"
+          "1＝話と無関係、5＝はっきりと応えている。数字一つだけで答えてください。\n\n参拝者：{q}\n神：{a}",
+    "en": "A visitor spoke to a god, and the god replied in old, scriptural language. Does the reply respond to what "
+          "the visitor said: their situation or their question? Do not judge the old style, or whether the advice is "
+          "wise; judge only whether it is spoken to this visitor's situation. 1 = unrelated to what they said, "
+          "5 = clearly responds to it. Answer with one digit only.\n\nVisitor: {q}\nGod: {a}",
+}
+# The artist, reading the first round 4 picks: they answer, "in some sense", but too indirectly, like a
+# string of proverbs. About 1 in 5 addressed the seeker at all. Asked as JUDGE is, stored as "direct".
+DIRECT = {
+    "ja": "参拝者が神に語りかけ、神が古い言葉で答えました。神の答えは、この参拝者に向けて、その人自身と、その人が語った事柄について"
+          "語られていますか。それとも、多くの問いのあとに置けるような一般的な格言やことわざですか。文体の古さや、助言として正しいかどうか"
+          "は問いません。1＝多くの問いに当てはまる一般的な格言、5＝この参拝者自身の状況に向けて語られている。"
+          "数字一つだけで答えてください。\n\n参拝者：{q}\n神：{a}",
+    "en": "A visitor spoke to a god, and the god replied in old, scriptural language. Is the reply spoken to this "
+          "visitor, about them and what they told, or is it a general saying, a proverb that could follow many "
+          "questions? Do not judge the old style, or whether the advice is wise. 1 = a general saying that could "
+          "follow many questions, 5 = spoken to this visitor about their own situation. Answer with one digit only."
+          "\n\nVisitor: {q}\nGod: {a}",
+}
+JUDGES = {"answers": JUDGE, "direct": DIRECT}
+# Today's speech: English contractions and "okay", Japanese です・ます (まします, "is present", is old).
+# Candidates with it were left out until the artist allowed all of it (December 2026): first "you" (the
+# god should speak to the seeker, and the English corpus says you and your 14,568 times, beside 37,829
+# thou, thee, thy and ye), then the rest. It is no longer a fault; the rater's C (RATE) keeps the voice.
+MODERN = {
+    "en": re.compile(r"\bokay\b|\b\w+['’](?:t|re|ll|ve|m)\b"
+                     r"|\b(?:it|he|she|that|there|what|who|here|let|where|how)['’]s\b"
+                     r"|\b(?:I|you|he|she|it|we|they|who|that)['’]d\b", re.I),
+    "ja": re.compile(r"です|でした|でしょう|ません|ました|ください|じゃない|だよ|だね|(?<!し)ます(?:[。、！？」]|$)"),
+}
+SPAN = {"ja": (8, 165), "en": (5, 105)}  # characters, words: LENGTH's passages could be half again as long
+COPY_RUN = {"ja": 10, "en": 6}  # characters, words: a run this long found in the corpus counts as copied
+# Habits a LoRA amplifies when it learns from itself: the share of chosen replies that may have each,
+# per language. 渠等 ("they") was in 11% of round 3's training replies and 42% of its LoRAs' replies.
+CAPS = {"ja": {"渠等": 0.11}, "en": {}}
+
+
+def units(text: str, lang: str):
+    return re.sub(r"\s+", "", text) if lang == "ja" else re.findall(r"[a-z]+(?:['’][a-z]+)?", text.lower())
+
+
+@functools.cache
+def corpus_runs(lang: str) -> frozenset:
+    """Every COPY_RUN-long run of the whole corpus (corpus/corpus.LANG.jsonl)."""
+    n, runs = COPY_RUN[lang], set()
+    for line in open(ROOT / "corpus" / f"corpus.{lang}.jsonl", encoding="utf-8"):
+        u = units(json.loads(line)["text"], lang)
+        runs.update(u[i:i + n] if lang == "ja" else " ".join(u[i:i + n]) for i in range(len(u) - n + 1))
+    return frozenset(runs)
+
+
+def copied(text: str, lang: str) -> float:
+    """The share of a text inside runs found word for word in the corpus."""
+    u, n, runs = units(text, lang), COPY_RUN[lang], corpus_runs(lang)
+    hit = [False] * len(u)
+    for i in range(len(u) - n + 1):
+        if (u[i:i + n] if lang == "ja" else " ".join(u[i:i + n])) in runs:
+            hit[i:i + n] = [True] * n
+    return sum(hit) / len(u) if u else 0.0
+
+
+def familiarity(model, tok, text: str) -> float:
+    """How predictable a text is to the model on its own, in nats per token after its first three: a
+    verse the model learnt by heart in pretraining scores low even when it is not in the corpus. In
+    December 2026, "Blessed are the meek" scored 0.26, the 23rd Psalm (KJV) 0.61, 祇園精舎の鐘の声 0.45;
+    the round 3 LoRA's new sentences mostly 2.5 to 3.6, and a KJV proverb among them 0.95."""
+    import mlx.core as mx
+    import mlx.nn as nn
+
+    ids = tok.encode(text, add_special_tokens=False)
+    x = mx.array([ids])
+    ce = nn.losses.cross_entropy(model(x[:, :-1]), x[:, 1:], reduction="none")[0]
+    return round((ce[3:] if len(ids) > 6 else ce).mean().item(), 3)
+
+
+def repeats(a: str, lang: str) -> bool:
+    """A sentence said twice, or (Japanese) a clause said three times: a loop the regex misses.
+    Japanese clauses said twice are often a refrain (…百姓は利にして害なし。…百姓は利にして害なし。)."""
+    def said(parts, least):
+        parts = [re.sub(r"\s+", " ", x).strip().lower() for x in parts]
+        return Counter(x for x in parts if (len(x) if lang == "ja" else len(x.split())) >= least)
+    if lang == "en":
+        return any(n >= 2 for n in said(re.split(r"[.;:!?\n]", a), 4).values())
+    return (any(n >= 2 for n in said(re.split(r"[。！？\n]", a), 8).values())
+            or any(n >= 3 for n in said(re.split(r"[。！？\n、，]", a), 6).values()))
+
+
+def echoes(a: str, q: str, lang: str) -> bool:
+    """Five words (eight characters in Japanese) running on from the seeker's own: the god has gone on
+    in the seeker's voice ("I had to ask my wife what year our daughter's in at school")."""
+    if lang == "en":
+        aw, qw = re.findall(r"[\w'’]+", a.lower()), re.findall(r"[\w'’]+", q.lower())
+        runs = {tuple(qw[i:i + 5]) for i in range(len(qw) - 4)}
+        return any(tuple(aw[i:i + 5]) in runs for i in range(len(aw) - 4))
+    runs = {q[i:i + 8] for i in range(len(q) - 7)}
+    return any(a[i:i + 8] in runs for i in range(len(a) - 7))
+
+
+def fault(a: str, lang: str, cut: bool, most_copied: float, familiar: float | None = None,
+          least_familiar: float = 0.0, q: str = "") -> str | None:
+    """Why a candidate will not do, or None if it will. familiar: see familiarity. q: the seeker's words."""
+    lines = [x.strip() for x in a.splitlines() if x.strip()]
+    if cut:
+        return "ran to the token limit"
+    if re.search(r"(.{2,30}?)\1{3,}", a, re.S) or any(n >= 3 for n in Counter(lines).values()) or repeats(a, lang):
+        return "loops"
+    if lang == "en" and re.match(r"\s*['’‘\"“”]", a):  # someone's words quoted in a story, as in round 3
+        return "begins with a quote mark"
+    if q and echoes(a, q, lang):
+        return "echoes the seeker"
+    if not SPAN[lang][0] <= size(a, lang) <= SPAN[lang][1]:
+        return "too short" if size(a, lang) < SPAN[lang][0] else "too long"
+    if re.search(r"[A-Za-z]" if lang == "ja" else r"[\u3040-\u30ff\u3400-\u9fff]", a):
+        return "the other language's script"
+    if lang == "ja" and not re.search(r"[\u3040-\u30ff]", a):
+        return "no kana (classical Chinese)"
+    if names := named(a, lang):
+        return "names " + ", ".join(names)
+    if not keeps(a, lang):
+        return "voice: " + voice(a, lang)
+    if (c := copied(a, lang)) >= most_copied:
+        return f"copied ({c:.0%})"
+    if familiar is not None and familiar < least_familiar:
+        return f"well known ({familiar:.2f})"
+    return None
+
+
+def read_candidates() -> list[dict]:
+    path = OUT / CANDIDATES
+    return [json.loads(l) for l in open(path, encoding="utf-8")] if path.exists() else []
+
+
+def write_candidates(rows: list[dict]):
+    """The whole file at once, so a stop never leaves half of it."""
+    tmp = OUT / (CANDIDATES + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    os.replace(tmp, OUT / CANDIDATES)
+
+
+def best_fit(r: dict) -> float:
+    """The judge's best score among a question's candidates with no fault (0 if none, or not judged)."""
+    return max((c["answers"] for c in r["replies"] if not c.get("fault", True) and "answers" in c), default=0.0)
+
+
+def cmd_candidates(args):
+    """--n replies to every training question from the LoRA, sampled as the eval replies are. Resumable:
+    questions already in candidates.jsonl are skipped. With --below, questions already judged whose best
+    candidate scores under it are given --n more instead (the long, particular ones, mostly)."""
+    import mlx.core as mx
+    from mlx_lm import batch_generate, load
+    from mlx_lm.sample_utils import make_sampler
+
+    model, tok = load(str(Path(args.model).expanduser()), adapter_path=str(Path(args.adapter).expanduser()))
+    writer = "/".join(Path(args.adapter).expanduser().resolve().parts[-2:])  # round3/instruct
+    OUT.mkdir(parents=True, exist_ok=True)
+    rows = read_candidates()
+    if args.below:
+        if not any("fault" in c for r in rows for c in r["replies"]):
+            sys.exit("no candidate judged yet: run judge before --below")
+        # resumable: a question holding replies not yet judged has just been given more, and is skipped
+        todo = [(i, r) for i, r in enumerate(rows)
+                if all("fault" in c for c in r["replies"]) and best_fit(r) < args.below]
+    else:
+        done = {(r["lang"], r["q"]) for r in rows}
+        todo = [(i, q) for i, q in enumerate(questions("train")) if (q["lang"], q["q"]) not in done]
+    if args.limit:  # the first few of each language, to look at first
+        todo = [t for t in todo if sum(u["lang"] == t[1]["lang"] for _, u in todo[:todo.index(t)]) < args.limit]
+    per = max(1, args.batch // args.n)  # questions per batch
+    sampler = make_sampler(temp=args.temp, top_p=0.95)
+    print(f"{len(todo)} questions to answer, {args.n} {'more ' if args.below else ''}replies each, from {writer}",
+          flush=True)
+    began = time.monotonic()
+    f = None if args.below else open(OUT / CANDIDATES, "a", encoding="utf-8")
+    for b in range(0, len(todo), per):
+        group = todo[b:b + per]
+        # a question given more is seeded past the replies it has, so the new ones are not the old again
+        mx.random.seed(args.seed * 100_003 + group[0][0] + (1_000_003 * len(group[0][1]["replies"]) if args.below else 0))
+        prompts = [tok.encode(instruct_prompt(tok, q["lang"], q["q"])) for _, q in group for _ in range(args.n)]
+        r = batch_generate(model, tok, prompts, max_tokens=args.max_tokens, sampler=sampler,
+                           return_token_ids=True, completion_batch_size=len(prompts), prefill_batch_size=8)
+        for k, (_, q) in enumerate(group):
+            replies = []
+            for text, ids in list(zip(r.texts, r.token_ids))[k * args.n:(k + 1) * args.n]:
+                # as sample: a reply ends where the model starts a new turn
+                a = re.split(r"<\|(?:return|end|start)\|>|\n(?:参拝者|Seeker)[：:]|\n\n\n", text)[0].strip()
+                replies.append({"text": a, "cut": len(ids) >= args.max_tokens and a == text.strip()})
+            if args.below:
+                q["replies"] += replies
+            else:
+                f.write(json.dumps({**q, "writer": writer, "replies": replies}, ensure_ascii=False) + "\n")
+        if args.below:
+            write_candidates(rows)
+        else:
+            f.flush()
+        n = b + len(group)
+        left = (time.monotonic() - began) / n * (len(todo) - n)
+        print(f"{n}/{len(todo)} ({left / 60:.0f} min left)  {group[0][1]['q'][:30]} → {replies[0]['text'][:50]}",
+              flush=True)
+    if f:
+        f.close()
+
+
+def cmd_judge(args):
+    """Mark every candidate's fault, if any, and score the rest on --criterion (the expected digit of
+    its prompt in JUDGES), in candidates.jsonl. A candidate the text filters pass is first measured for familiarity, with the
+    same model. Faults are found afresh each run, so a changed filter applies without measuring again;
+    only what is missing is measured."""
+    import mlx.core as mx
+    from mlx_lm import load
+
+    rows = read_candidates()
+    if not rows:
+        sys.exit(f"no {OUT / CANDIDATES}: run candidates first")
+
+    def check(r, c):
+        c["fault"] = fault(c["text"], r["lang"], c["cut"], args.most_copied, c.get("familiar"), args.least_familiar,
+                           r["q"])
+
+    for r in rows:
+        for c in r["replies"]:
+            c["copied"] = round(copied(c["text"], r["lang"]), 3)
+            check(r, c)
+    write_candidates(rows)
+    todo = [(r, c) for r in rows for c in r["replies"] if not c["fault"] and args.criterion not in c]
+    print(f"{sum(len(r['replies']) for r in rows)} candidates; {len(todo)} to measure and score", flush=True)
+    if not todo:
+        return
+    model, tok = load(str(Path(args.model).expanduser()))
+    digits = [tok.encode(str(d), add_special_tokens=False)[-1] for d in range(1, 6)]
+    space = None  # the instruct model writes a space before its answer: read the digit after it
+    began = time.monotonic()
+    for n, (r, c) in enumerate(todo, 1):
+        if "familiar" not in c:
+            c["familiar"] = familiarity(model, tok, c["text"])
+            check(r, c)
+        if not c["fault"]:
+            ids = tok.encode(tok.apply_chat_template(
+                [{"role": "user", "content": JUDGES[args.criterion][r["lang"]].format(q=r["q"], a=c["text"])}],
+                tokenize=False, add_generation_prompt=True) + "<|channel|>final<|message|>")
+            if space is None:
+                space = mx.argmax(model(mx.array([ids]))[0, -1]).item()
+                if tok.decode([space]).strip():
+                    sys.exit(f"the judge begins its answer with {tok.decode([space])!r}, not a space: check JUDGE")
+            logits = model(mx.array([ids + [space]]))[0, -1].astype(mx.float32)
+            p = mx.softmax(logits[mx.array(digits)]).tolist()
+            c[args.criterion] = round(sum((d + 1) * x for d, x in enumerate(p)), 3)
+        if n % 200 == 0 or n == len(todo):
+            write_candidates(rows)
+            left = (time.monotonic() - began) / n * (len(todo) - n)
+            print(f"  {n}/{len(todo)} ({left / 60:.0f} min left)", flush=True)
+
+
+def cmd_pick(args):
+    """One reply per question: the candidate the judge scored highest, of those with no fault and at
+    least --least. Then, while a habit in CAPS is over its share, a question whose choice has it
+    takes its best candidate without it, the cheapest swaps (in score) first. If no swap is left and
+    the habit is still over, the lowest-scored choices with it are marked drop, with a note, so the
+    artist sees them and can keep any. Writes chosen.csv, for the artist: unmarked rows are trained
+    on, rows marked drop are not."""
+    rows = read_candidates()
+    if not rows or any("fault" not in c or not c["fault"] and "answers" not in c for r in rows for c in r["replies"]):
+        sys.exit("candidates not all judged yet: run judge")
+    caps = {lang: dict(c) for lang, c in CAPS.items()}
+    for spec in args.cap or []:
+        lang, rest = spec.split(":", 1)
+        word, share = rest.rsplit("=", 1)
+        caps[lang][word] = float(share)
+    rng = random.Random(args.seed)
+    chosen, over, lines, good_all = {}, {}, [], {}  # over: choices marked drop for a cap, with the note
+    for lang in ("ja", "en"):
+        rs = [r for r in rows if r["lang"] == lang]
+        # with --rater, also rated, and neither a general saying (B of 1) nor unlike a god (C under 3: in the
+        # artist's sample, Gemma 4 gave C of 1 or 2 to 8 English replies, all of them dropped, among them
+        # those the artist's notes called "voice lost"; it gave nearly every Japanese reply 5)
+        def fits(c):
+            ab = (c.get("rated", {}).get(args.rater) or [0, 0, 0]) if args.rater else None
+            return (not c["fault"] and c["answers"] >= args.least
+                    and (ab is None or ab[1] >= 2 and ab[2] >= 3))
+
+        def rank(c):  # with --rater: most spoken to the seeker, then answers it best, then most a god's
+            ab = (c.get("rated", {}).get(args.rater) or [0, 0, 0]) if args.rater else [0, 0, 0]
+            return (-ab[1], -ab[0], -ab[2], -c["answers"])
+        good = {i: sorted((c for c in r["replies"] if fits(c)), key=rank)
+                for i, r in enumerate(rows) if r["lang"] == lang}
+        pick = {i: cs[0] for i, cs in good.items() if cs}
+        habits = []
+
+        def held(word):  # choices with the habit, and choices, of those not marked drop
+            kept = [c for i, c in pick.items() if i not in over]
+            return sum(word in c["text"] for c in kept), len(kept)
+
+        for word, cap in caps[lang].items():
+            n, m = held(word)
+            before = n / max(1, m)
+            while n > cap * m:
+                swaps = [(tuple(x - y for x, y in zip(rank(alt), rank(pick[i]))), i, alt) for i in pick
+                         if i not in over and word in pick[i]["text"]
+                         for alt in [next((c for c in good[i] if word not in c["text"]), None)] if alt]
+                if swaps:
+                    _, i, alt = min(swaps, key=lambda s: s[0])
+                    pick[i] = alt
+                else:  # no swap left: the lowest-scored choice with the habit is marked drop
+                    i = max((i for i in pick if i not in over and word in pick[i]["text"]),
+                            key=lambda i: rank(pick[i]))
+                    over[i] = f"over the {word} cap ({cap:.0%}): keep to train on it anyway"
+                n, m = held(word)
+            dropped = sum(word in pick[i]["text"] for i in over if i in pick)
+            habits.append(f"{word} {before:.0%} → {n / max(1, m):.0%} (cap {cap:.0%}"
+                          + (f"; {dropped} with no other candidate marked drop" if dropped else "") + ")")
+        chosen.update(pick)
+        good_all.update(good)
+        kept = [c for i, c in pick.items() if i not in over]
+        every = [c for r in rs for c in r["replies"]]
+        faults = Counter("names" if c["fault"].startswith("names") else re.sub(r" \(.*\)$", "", c["fault"])
+                         for c in every if c["fault"])
+        scored = [c["answers"] for c in every if not c["fault"]]
+        lines += [f"{lang}: {len(rs)} questions, {len(every)} candidates; {len(scored)} without a fault",
+                  f"   faults: {', '.join(f'{k} {v}' for k, v in faults.most_common())}",
+                  f"   chosen for {len(kept)} questions (no candidate fit: {len(rs) - len(pick)}; "
+                  f"marked drop for a cap: {len(pick) - len(kept)}); judge's score "
+                  f"{sum(c['answers'] for c in kept) / max(1, len(kept)):.2f} chosen, "
+                  f"{sum(scored) / max(1, len(scored)):.2f} all without a fault"
+                  + (f"; {args.rater}'s A, B and C, chosen: " + ", ".join(
+                      f"{sum(c['rated'][args.rater][k] for c in kept) / max(1, len(kept)):.2f}" for k in range(3))
+                     if args.rater else ""),
+                  f"   copied from the corpus, chosen: {sum(c['copied'] for c in kept) / max(1, len(kept)):.0%}"
+                  + (f"; habits: {'; '.join(habits)}" if habits else "")]
+    # the sheet: Japanese, then English, each in a shuffled order so that rating part of it is a fair sample
+    order = []
+    for lang in ("ja", "en"):
+        ids = [i for i in chosen if rows[i]["lang"] == lang]
+        rng.shuffle(ids)
+        order += ids
+    with open(OUT / "chosen.csv", "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["item", "question", "reply", VERDICT, "notes", "lang", "topic", "answers", "rated A", "rated B", "rated C",
+                    "copied", "fit candidates", "writer"])
+        for n, i in enumerate(order, 1):
+            r, c = rows[i], chosen[i]
+            fit = len(good_all[i])
+            ab = (c.get("rated", {}).get(args.rater) or ["", "", ""]) if args.rater else ["", "", ""]
+            w.writerow([n, r["q"], c["text"], "drop" if i in over else "", over.get(i, ""), r["lang"], r["topic"],
+                        c["answers"], *ab, c["copied"], fit, r["writer"]])
+    (OUT / "pick.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+    print(f"\nwrote {OUT / 'chosen.csv'} ({len(order)} replies)")
+
+
+# Asked of a larger model, which reasons first, by tools/pilot.py rate. Against the artist's ratings of
+# a random 100 of the first round 4 picks (pilot/out/round4/sample.csv), Spearman: "speaks to me" 0.44
+# (ja) and 0.34 (en) for qwen3:14b, 0.37 and 0.26 for Gemma 4 31B; "answers me" 0.31 and 0.23, 0.03 and
+# 0.40. The llm-jp-4 judge, on the same 100: 0.12 and 0.04 for speaking to the seeker. Without reasoning
+# qwen3 fell to about 0.2. A rater's B of 1 meant a reply the artist rated 1.2 to 1.7 for speaking to them.
+RATE = """In an art installation, a visitor speaks to a god, and the god replies, often in old, scriptural language. Rate the god's reply on three scales. Old and modern words are both allowed: do not judge whether the words are old or new, or whether the advice is wise.
+
+A. Does it answer the visitor: what they said, their situation or their question? 1 = unrelated to what they said, 5 = clearly answers it.
+B. Is it spoken to this visitor, about them and their own situation, or is it a general saying, a proverb that could follow many other questions? 1 = a general saying, 5 = spoken to this visitor.
+C. Does it sound like a god speaking, with a god's authority, rather than a counsellor, a friend, an assistant, or someone telling a story? 1 = not like a god at all, 5 = unmistakably a god.
+
+Visitor: {q}
+God: {a}
+
+End your answer with one line exactly in this form: A=<digit> B=<digit> C=<digit>"""
+
+
+def rater(spec: str):
+    """A function from a prompt to the rater's answer. gemini:MODEL is called through the Gemini API, its
+    key read from .env at the top of the repository (the key alone, or NAME=key) and sent only in a
+    header; ollama:MODEL through Ollama on this machine, thinking."""
+    kind, model = spec.split(":", 1)
+    if kind == "ollama":
+        def run(prompt: str) -> str:
+            body = {"model": model, "messages": [{"role": "user", "content": prompt}], "stream": False,
+                    "think": True, "options": {"temperature": 0, "num_predict": 2048}}
+            req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json", "User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=900) as r:
+                return json.load(r)["message"].get("content", "")
+        return run
+    if kind != "gemini":
+        sys.exit(f"--model {spec}: gemini:MODEL or ollama:MODEL")
+    line = (ROOT / ".env").read_text(encoding="utf-8").strip()
+    key = line.split("=", 1)[1].strip().strip("'\"") if "=" in line else line
+
+    def run(prompt: str) -> str:
+        body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {"temperature": 0, "maxOutputTokens": 4096}}
+        for attempt in range(8):
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=json.dumps(body).encode(),
+                headers={"Content-Type": "application/json", "User-Agent": UA, "x-goog-api-key": key})
+            try:
+                with urllib.request.urlopen(req, timeout=300) as r:
+                    parts = json.load(r).get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                return "".join(x.get("text", "") for x in parts if not x.get("thought"))
+            except urllib.error.HTTPError as e:
+                if e.code in (429, 500, 503) and attempt < 7:  # over the rate limit, or busy: wait and try again
+                    time.sleep(min(120, 10 * 2 ** attempt))
+                    continue
+                raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from None
+        return ""
+    return run
+
+
+def cmd_rate(args):
+    """RATE for every candidate with no fault and a judge's score of at least --least, by --model;
+    the three digits are stored in candidates.jsonl as rated[MODEL] = [A, B, C]. Resumable."""
+    rows = read_candidates()
+    if not rows or any("fault" not in c or not c["fault"] and "answers" not in c for r in rows for c in r["replies"]):
+        sys.exit("candidates not all judged yet: run judge")
+    run = rater(args.model)
+    todo = [(r, c) for r in rows for c in r["replies"]
+            if not c["fault"] and c["answers"] >= args.least and args.model not in c.get("rated", {})]
+    print(f"{len(todo)} candidates to rate with {args.model}, {args.workers} at a time", flush=True)
+
+    def one(rc):
+        r, c = rc
+        found = re.findall(r"A\s*=\s*([1-5])\s*B\s*=\s*([1-5])\s*C\s*=\s*([1-5])",
+                           run(RATE.format(q=r["q"], a=c["text"])))
+        return c, [int(x) for x in found[-1]] if found else None
+
+    began = time.monotonic()
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
+        for n, (c, ab) in enumerate(ex.map(one, todo), 1):
+            c.setdefault("rated", {})[args.model] = ab
+            if n % 50 == 0 or n == len(todo):
+                write_candidates(rows)
+                left = (time.monotonic() - began) / n * (len(todo) - n)
+                print(f"  {n}/{len(todo)} ({left / 60:.0f} min left)", flush=True)
 
 
 def main():
@@ -733,8 +1252,9 @@ def main():
     p.add_argument("--first", type=int, default=40, help="passages nearest in meaning kept for scoring")
     p.add_argument("--batch", type=int, default=16)
     p = sub.add_parser("data")
-    p.add_argument("--base", required=True, help="the base model to train (4-bit MLX)")
+    p.add_argument("--base", help="the base model to train (4-bit MLX); needed for the base arm")
     p.add_argument("--instruct", required=True, help="the instruct model to train (4-bit MLX)")
+    p.add_argument("--arms", default="base,instruct", help="which arms to write (default %(default)s)")
     p.add_argument("--chat-tokenizer", help="where to load the chat format from, if not --instruct")
     p.add_argument("--adapters", default="~/models/adyton-pilot")
     p.add_argument("--mix", default="mix")
@@ -743,7 +1263,10 @@ def main():
     p.add_argument("--top", type=int, default=5, help="with --matches: best passages to balance sources among")
     p.add_argument("--written", help="a sheet of written replies (tools/draft.py); the kept ones are used")
     p.add_argument("--written-per", type=int, default=1, help="kept written replies used per question (default 1)")
+    p.add_argument("--chosen", help="round 4: the god's own replies chosen by pick; all but those marked drop are used")
     p.add_argument("--dialogues", action="store_true", help="add the usable pairs in corpus/dialogues.jsonl")
+    p.add_argument("--whole-exchange", action="store_true",
+                   help="learn the seeker's words too, as rounds 1-3 did (default: only the replies)")
     p.add_argument("--pair-repeats", type=int, default=2)
     p.add_argument("--liturgy", type=int, default=150, help="chunks of the training mix")
     p.add_argument("--valid", type=int, default=40)
@@ -771,12 +1294,45 @@ def main():
     p.add_argument("--adapter")
     p = sub.add_parser("sheet")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--arms", default="base,instruct", help="the two arms rated blind (default %(default)s)")
+    p.add_argument("--against", help="another round's folder, whose arms join as FOLDER-ARM (round3-instruct)")
+    p = sub.add_parser("candidates", help="round 4: the LoRA's own replies to every training question")
+    p.add_argument("--model", required=True, help="the instruct model (4-bit MLX)")
+    p.add_argument("--adapter", required=True, help="the LoRA that writes them (round 3's instruct)")
+    p.add_argument("--n", type=int, default=8, help="replies per question (default %(default)s)")
+    p.add_argument("--temp", type=float, default=0.8)
+    p.add_argument("--max-tokens", type=int, default=200)
+    p.add_argument("--batch", type=int, default=32, help="replies written at once")
+    p.add_argument("--limit", type=int, help="only the first N questions of each language")
+    p.add_argument("--below", type=float,
+                   help="after judge: --n more replies to each question whose best candidate scores under this")
+    p.add_argument("--seed", type=int, default=0)
+    p = sub.add_parser("judge", help="round 4: faults, and the judge's score for the rest")
+    p.add_argument("--model", required=True, help="the instruct model, used without an adapter")
+    p.add_argument("--criterion", choices=list(JUDGES), default="answers",
+                   help="answers: does it respond to the seeker; direct: spoken to them, not a proverb (default %(default)s)")
+    p.add_argument("--most-copied", type=float, default=0.5,
+                   help="a candidate with this share or more copied from the corpus is left out (default %(default)s)")
+    p.add_argument("--least-familiar", type=float, default=1.0,
+                   help="a candidate more familiar to the model than this (nats per token) is a known text, "
+                        "left out (default %(default)s)")
+    p = sub.add_parser("rate", help="round 4: a larger model's two scores for the candidates the judge passed")
+    p.add_argument("--model", required=True, help="gemini:MODEL (key in .env) or ollama:MODEL")
+    p.add_argument("--least", type=float, default=2.0, help="rate candidates with at least this judge's score")
+    p.add_argument("--workers", type=int, default=4, help="requests at once (Ollama answers one at a time)")
+    p = sub.add_parser("pick", help="round 4: the best candidate for each question, into chosen.csv")
+    p.add_argument("--least", type=float, default=1.0, help="lowest judge's score chosen (1-5, default %(default)s)")
+    p.add_argument("--rater", help="choose by this rater's scores (see rate), e.g. gemini:gemma-4-31b-it")
+    p.add_argument("--cap", action="append", metavar="LANG:WORD=SHARE",
+                   help="also cap a habit, e.g. ja:渠等=0.11 (see CAPS); repeatable")
+    p.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     global OUT, PASSAGES
     OUT = (ROOT / args.out).resolve()
     PASSAGES = (ROOT / args.passages).resolve()
     {"passages": cmd_passages, "match": cmd_match, "data": cmd_data, "train": cmd_train,
-     "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet}[args.cmd](args)
+     "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet, "candidates": cmd_candidates,
+     "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick}[args.cmd](args)
 
 
 if __name__ == "__main__":
