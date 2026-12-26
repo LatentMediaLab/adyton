@@ -15,7 +15,7 @@ This repository holds what the model is made from and how it is made: the traini
 
 - **Corpus:** done. 1,685,400 English words from 52 sources, and 2,431,764 Japanese characters from 36 sources. In December 2026 it was widened beyond the world religions, to ancient state cults, oracles and prophecy, folk and esoteric religion and Indigenous ceremonies (see [Which traditions](#which-traditions)).
 - **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)), and its instruct checkpoint rather than its base, chosen after a three-round pilot (see [Base or instruct](#base-or-instruct)). In the pilot's first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round's replies were all verbatim scripture: the second round's images went, but the Japanese replies still rarely answer the question (see [Third round](#third-round)). In the fourth round the god writes its own replies, from what the third round's LoRA learnt of the texts, and judgement only chooses among them (see [Fourth round](#fourth-round)).
-- **Training:** the full run has not started. The training set is drawn by `tools/mix.py` (see [The training mix](#the-training-mix)). The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on the instruct checkpoint, on an Apple M2 Max with 32 GB of memory.
+- **Training:** the full run has not started. Its training set is built (`mix-full/`, 4.08 million tokens; see [The training mix](#the-training-mix)). The plan is to train with [mlx-lm](https://github.com/ml-explore/mlx-lm) on the instruct checkpoint, on an Apple M2 Max with 32 GB of memory.
 
 ## Choosing the base model
 
@@ -296,42 +296,49 @@ Every text is public domain, CC0 or CC-BY, so the corpus and any weights trained
 
 ## The training mix
 
-`tools/mix.py` draws the LoRA's training set from the corpus, so that no tradition or language dominates by sheer volume. It writes `mix/train.jsonl` and `mix/valid.jsonl` for mlx-lm, and `mix/manifest.json` with the settings and what each tradition and source received. `mix/` is not in git; the same command rebuilds it exactly.
+`tools/mix.py` draws the LoRA's training set from the corpus, so that no tradition or language dominates by sheer volume. It writes `train.jsonl` and `valid.jsonl` for mlx-lm, and `manifest.json` with the settings and what each tradition and source received. The pilot trained on `mix/`, built on 24 December 2026. The full run will train on `mix-full/`, built from the current corpus with the pieces and the OCR scores described below. Neither folder is in git.
+
+```
+python3 -I tools/score_chunks.py ~/models/llm-jp-4-8b-base-4bit --out mix-full/chunk-scores.jsonl
+python3 -I tools/mix.py --tokenizer ~/models/llm-jp-4-8b-instruct-4bit/tokenizer.json \
+    --chunk-scores mix-full/chunk-scores.jsonl --out mix-full
+```
 
 - **Languages:** half the training tokens are Japanese and half English (`--ja-share`).
 - **Traditions:** within each language, a tradition's share is proportional to its size to the power 0.3 (`--alpha`). A power of 1 would keep the corpus proportions; 0 would give every tradition the same share. Sources within a tradition are balanced the same way, with a power of 0.5 (`--source-alpha`), so that the Rig Veda does not stand for all of Hinduism.
 - **A cap on repetition:** no text is repeated more than five times (`--cap`). Past that, a model starts to memorise a text rather than learn its voice. The smallest traditions reach the cap and so stay below an equal share; the remedy for them is more text, not more repeats.
 - **A cap on one tradition's share:** the Osashizu alone would make Tenrikyo the largest Japanese tradition in training, at 15%: one religion's voice, in colloquial Meiji Yamato dialect. So Tenrikyo is held to 11% of the Japanese tokens, a little below the Qur'an (`--max-share Tenrikyo=0.11`; `Tenrikyo=1` lifts the cap). What it cannot take goes to the other traditions.
 - **Tags:** each training example begins with its tradition on a line of its own, in the example's language: `【神道】`, `【キリスト教】`, `【Shinto】`. One example in ten is left untagged (`--untagged`), so the model also learns an unlabelled voice that blends them all. To steer the trained model, begin the prompt with a tag; for the blend, leave it off.
-- **Validation:** up to six chunks of each tradition (5%, and never the only chunks of a small source) are held out before anything is repeated. Traditions with fewer than eight chunks (English Sikhism, Confucianism, Hermeticism and the Aztec and Inca prayers, Japanese Taoism) give none.
-- **OCR noise:** once the base model is chosen, every chunk can be scored with it and the noisiest 15% of each OCR source dropped (`--chunk-scores`). Ranking is within each source, because the _Omoro Sōshi_ is hard for any model without being noisy. Down-weighting OCR texts wholesale (`--ocr-weight`) is possible but off by default: most of the Japanese layer's non-Christian texts are OCR, so it would hand their share to Christianity.
+- **Pieces:** training reads 1,024 tokens at a time, and most corpus chunks are longer (86% of the English and 95% of the Japanese, with a median of about 1,360 tokens). Whatever ran past the window was cut off, so the pilot learnt only about three quarters of the corpus text. Chunks longer than 1,000 tokens are now cut into pieces of about equal size (`--max-tokens`), at paragraph breaks where they can be, and otherwise at line or sentence breaks. The corpus's 3,096 chunks become 5,952 pieces, with a median of about 690 tokens. Every chunk can be rebuilt exactly from its pieces.
+- **Validation:** up to six chunks of each tradition (5%, and never the only chunks of a small source) are held out before anything is repeated. A chunk cut into pieces is held out whole, so no piece of a held-out chunk is trained on. Traditions with fewer than eight chunks (English Sikhism, Confucianism, Hermeticism and the Aztec and Inca prayers, Japanese Taoism) give none.
+- **OCR noise:** an OCR misreading is text no model expects. So `tools/score_chunks.py` scores every piece of the OCR sources with the base checkpoint of llm-jp-4, in bits per character, and the noisiest 15% of each OCR source's pieces are dropped (`--chunk-scores`, `--drop-noisiest`). Pieces are ranked within each source, because some texts are hard for any model without being noisy: the Engishiki norito, in kanbun and man'yōgana, have the highest median score of any source. At the top of most sources the scorer found garbled lines, and at the bottom, litanies that repeat. The drop takes 305 of 2,111 pieces, about 201,000 tokens. Most come from the Osashizu, which is over its cap anyway, and from the Qur'an, the Avesta and the Book of the Dead. The _Omoro Sōshi_'s highest-scoring pieces are clean, only hard, so there the drop costs 23 good pieces. Down-weighting OCR texts wholesale (`--ocr-weight`) is possible but off by default: most of the Japanese layer's non-Christian texts are OCR, so it would hand their share to Christianity.
 
-With the default settings, about 4.3 million tokens (estimated) in 3,130 examples, Abrahamic texts fall from 58% to 31% of the English and from 31% to 26% of the Japanese. Tenrikyo, 3% of the Japanese training before the Osashizu was added, is now 11%, at its cap. The pilot's three rounds all used the mix built on 24 December 2026, before the sources added since then; the table shows the mix as the current corpus would give it. Shares below are of the corpus left after the validation hold-out:
+With the default settings, 4.08 million tokens are drawn, in 5,838 examples, and 157 pieces are held out. Abrahamic texts fall from 56% to 30% of the English and from 34% to 26% of the Japanese. Tenrikyo, 3% of the Japanese training before the Osashizu was added, is now 11%, at its cap. The table shows `mix-full/`. Shares are of the corpus left after the OCR drop and the validation hold-out, with tokens counted by the model's own tokenizer:
 
 | Tradition                 | English corpus | English training | Japanese corpus | Japanese training |
 | ------------------------- | -------------: | ---------------: | --------------: | ----------------: |
-| Christianity              |          28.2% |            11.7% |           19.5% |             13.9% |
-| Tenrikyo                  |              – |                – |           32.2% | 11.0% (share cap) |
-| Hinduism                  |          20.0% |            10.6% |            3.1% |              8.1% |
-| Islam                     |           9.1% |             8.4% |           11.7% |             12.0% |
-| Judaism                   |          20.4% |            10.6% |               – |                 – |
-| Zoroastrianism            |           3.7% |             6.4% |           11.2% |             11.9% |
-| Ancient Egyptian religion |           3.5% |             6.3% |            9.8% |             11.3% |
-| Buddhism                  |           4.8% |             6.9% |            3.8% |              8.5% |
-| Ryukyuan religion         |              – |                – |            5.6% |              9.6% |
-| Ancient Greek religion    |           2.1% |             5.5% |               – |                 – |
-| Jainism                   |           1.2% |             4.6% |            0.9% |     4.0% (capped) |
-| Gaelic folk religion      |           1.6% |             5.0% |               – |                 – |
-| Haudenosaunee religion    |           1.4% |             4.8% |               – |                 – |
-| Taoism                    |           0.6% |    3.0% (capped) |            0.6% |     2.5% (capped) |
+| Christianity              |          27.9% |            11.6% |           22.5% |             14.4% |
+| Tenrikyo                  |              – |                – |           27.1% | 11.0% (share cap) |
+| Hinduism                  |          21.4% |            10.7% |            3.1% |              8.0% |
+| Islam                     |           8.4% |             8.1% |           11.6% |             11.9% |
+| Judaism                   |          19.4% |            10.4% |               – |                 – |
+| Zoroastrianism            |           4.4% |             6.7% |           10.9% |             11.6% |
+| Ancient Egyptian religion |           3.4% |             6.2% |            9.7% |             11.2% |
+| Buddhism                  |           4.9% |             6.9% |            5.3% |              9.4% |
+| Ryukyuan religion         |              – |                – |            6.4% |              9.9% |
+| Ancient Greek religion    |           2.2% |             5.4% |               – |                 – |
+| Jainism                   |           1.2% |             4.5% |            0.9% |     3.3% (capped) |
+| Gaelic folk religion      |           1.4% |             4.8% |               – |                 – |
+| Haudenosaunee religion    |           1.4% |             4.7% |               – |                 – |
+| Taoism                    |           0.6% |    3.1% (capped) |            0.6% |     2.4% (capped) |
 | Mesopotamian religion     |           1.1% |             4.4% |               – |                 – |
-| Shinto                    |           0.3% |    1.6% (capped) |            0.7% |     3.3% (capped) |
-| Ainu religion             |              – |                – |            0.9% |     3.9% (capped) |
-| Osage religion            |           0.7% |    3.4% (capped) |               – |                 – |
-| Sikhism                   |           0.4% |    2.2% (capped) |               – |                 – |
-| Hermeticism               |           0.4% |    1.8% (capped) |               – |                 – |
-| Confucianism              |           0.3% |    1.6% (capped) |               – |                 – |
-| Aztec religion            |           0.2% |    0.8% (capped) |               – |                 – |
+| Shinto                    |           0.3% |    1.6% (capped) |            1.1% |     4.1% (capped) |
+| Ainu religion             |              – |                – |            0.8% |     2.9% (capped) |
+| Osage religion            |           0.7% |    3.6% (capped) |               – |                 – |
+| Sikhism                   |           0.4% |    2.3% (capped) |               – |                 – |
+| Hermeticism               |           0.4% |    1.9% (capped) |               – |                 – |
+| Confucianism              |           0.3% |    1.9% (capped) |               – |                 – |
+| Aztec religion            |           0.2% |    0.9% (capped) |               – |                 – |
 | Inca religion             |           0.0% |    0.3% (capped) |               – |                 – |
 
 ## Dialogue pairs
@@ -448,11 +455,13 @@ tools/fetch.py          downloads the sources
 tools/build.py          cleans them, writes the JSONL, and rewrites the table below
 tools/compare_bases.py  compares candidate base models on the corpus (see Choosing the base model)
 tools/mix.py            draws the balanced, tagged training set (see The training mix)
+tools/score_chunks.py   scores the OCR sources' pieces with the base model, to drop the noisiest
 tools/dialogues.py      mines the question-and-answer pairs (see Dialogue pairs)
 tools/names.py          finds those names in a text
 tools/voice.py          tags who speaks in a reply, and filters by it (see Names and voice)
 tools/draft.py          drafts written replies with shinkyou's oracle (see Second round)
-mix/                    the training set (not in git; rebuilt by tools/mix.py)
+mix/                    the pilot's training set, built 24 December 2026 (not in git)
+mix-full/               the full run's training set and the OCR scores (not in git; see The training mix)
 tools/pilot.py          the base-or-instruct pilot (see Base or instruct)
 tools/rate.py           rates a blind sheet in the browser, with English beside the Japanese
 pilot/questions.tsv     the seekers' questions for the pilot; its outputs go to pilot/out/ (not in git)
@@ -464,12 +473,11 @@ Each line of the corpus JSONL files has the fields `id`, `source`, `language`, `
 
 ## Rebuilding
 
-The corpus tools need only the Python 3.11+ standard library. `tools/compare_bases.py` also needs `tokenizers` for the token count and `mlx-lm` for the scores.
+The corpus tools need only the Python 3.11+ standard library. `tools/compare_bases.py` and `tools/score_chunks.py` also need `tokenizers` for the token count and `mlx-lm` for the scores. The full run's mix is built with the commands in [The training mix](#the-training-mix).
 
 ```
 python3 -I tools/fetch.py     # downloads anything missing, politely (pauses between requests)
 python3 -I tools/build.py     # cleans everything and regenerates corpus/ and the table below
-python3 -I tools/mix.py       # draws the training set into mix/
 python3 -I tools/dialogues.py # mines the question-and-answer pairs into corpus/dialogues.jsonl
 ```
 

@@ -19,7 +19,11 @@ long OCR translations are over half of the Japanese. This draws a training set f
   - every training example begins with a tag line naming its tradition in the example's
     language, 【神道】 or 【Shinto】, except a fraction (--untagged, default 0.1) left bare, so the
     model also learns an unlabelled, blended voice. Tag a prompt the same way to steer it;
-  - a few chunks of every tradition are held out, before anything is repeated, for validation.
+  - a few chunks of every tradition are held out, before anything is repeated, for validation;
+  - a chunk longer than --max-tokens (default 1000) is cut into pieces of about equal size at
+    paragraph breaks, so that no text is lost to a training window of 1024 tokens. Most corpus
+    chunks are longer (median about 1,360 tokens), and the pilot's windows cut the rest off.
+    Pieces are ids CHUNK.1, CHUNK.2, …; a held-out chunk is held out whole.
 
 Output, for mlx-lm (`mlx_lm.lora --train --data mix ...`):
 
@@ -31,21 +35,26 @@ Output, for mlx-lm (`mlx_lm.lora --train --data mix ...`):
     python tools/mix.py --dry-run            # print the allocation, write nothing
     python tools/mix.py --alpha 0 --cap 20 --out mix-equal
     python tools/mix.py --max-share Tenrikyo=1 --dry-run   # Tenrikyo uncapped
+    python tools/mix.py --tokenizer ~/models/llm-jp-4-8b-instruct-4bit/tokenizer.json \
+        --chunk-scores mix-full/chunk-scores.jsonl --out mix-full   # the full run's mix
 
 Token counts are estimated at 1.37 tokens per English word and 0.83 per Japanese character
 (the average over the candidate base models). Pass --tokenizer with the chosen model's
 tokenizer.json to count exactly; that needs the `tokenizers` package. Otherwise standard
 library only.
 
-OCR noise: --chunk-scores takes a JSONL of {"id": chunk id, "bpc": bits per character} from
-scoring every chunk with the base model, and --drop-noisiest drops that fraction of each OCR
-source's chunks, worst first. Ranking is within each source, because some texts (the Omoro
-Sōshi, say) are hard for any model without being noisy. --ocr-weight scales OCR sources' shares.
+OCR noise: --chunk-scores takes a JSONL of {"id": piece id, "bpc": bits per character} from
+scoring every piece with the base model (tools/score_chunks.py, with the same --max-tokens), and
+--drop-noisiest drops that fraction of each OCR source's pieces, worst first. Ranking is within
+each source, because some texts (the Omoro Sōshi, say) are hard for any model without being
+noisy. --ocr-weight scales OCR sources' shares.
 """
 
 import argparse
 import json
+import math
 import random
+import re
 import sys
 import tomllib
 from collections import defaultdict
@@ -139,22 +148,74 @@ def drop_noisiest(chunks: list[dict], scores: dict, frac: float, ocr: set) -> li
     return [c for c in chunks if c["id"] not in dropped]
 
 
+def split(c: dict, most: int, count) -> list[dict]:
+    """A chunk of more than `most` tokens, cut into pieces of about equal size, each within `most`:
+    at paragraph breaks, or inside a paragraph too long for one piece at line breaks, then at
+    sentence ends, and only as a last resort mid-sentence. Each piece keeps the chunk's fields;
+    its id is the chunk's with .1, .2, … added, and parent is the chunk's id."""
+    lang = c["language"]
+    if not most or c["n"] <= most:
+        return [{**c, "parent": c["id"]}]
+
+    def long(t):
+        return count(t, lang) > most
+
+    atoms = []  # the text in order, each ending at a break; joined, they give the text back
+    for para in re.split(r"(?<=\n\n)", c["text"]):
+        for line in (re.split(r"(?<=\n)", para) if long(para) else [para]):
+            for sent in (re.split(r"(?<=[。！？!?；;])|(?<=\. )", line) if long(line) else [line]):
+                if long(sent):  # no break at all: cut it into equal parts
+                    k = math.ceil(count(sent, lang) / most) + 1
+                    size = math.ceil(len(sent) / k)
+                    atoms += [sent[i:i + size] for i in range(0, len(sent), size)]
+                elif sent:
+                    atoms.append(sent)
+    ns = [count(a, lang) for a in atoms]
+
+    def pack(limit):  # in order, a new piece whenever the next atom would take this one past limit
+        out, cur, cur_n = [], [], 0
+        for a, n in zip(atoms, ns):
+            if cur and cur_n + n > limit:
+                out.append("".join(cur))
+                cur, cur_n = [], 0
+            cur.append(a)
+            cur_n += n
+        return out + ["".join(cur)] if cur else out
+
+    # the fewest pieces that fit, and of those the most even: the lowest limit that still gives
+    # that many (else a chunk of 1,900 tokens could come out as 950 + 940 + a scrap of 10)
+    k = math.ceil(sum(ns) / most)
+    while len(pack(most)) > k:
+        k += 1
+    lo, hi = max(max(ns), sum(ns) / k), most
+    for _ in range(20):
+        mid = (lo + hi) / 2
+        lo, hi = (lo, mid) if len(pack(mid)) <= k else (mid, hi)
+    pieces = [t.strip() for t in pack(hi) if t.strip()]
+    return [{**c, "id": f"{c['id']}.{k}", "parent": c["id"], "text": t, "n": count(t, lang)}
+            for k, t in enumerate(pieces, 1)]
+
+
 def hold_out(chunks: list[dict], frac: float, min_chunks: int, most: int, rng) -> tuple[list, list]:
     """A few chunks of each tradition for validation, never the only chunks of a small source.
-    At most `most` per tradition, so the validation loss is not just the big traditions'."""
-    by_trad, per_source = defaultdict(list), defaultdict(int)
+    At most `most` per tradition, so the validation loss is not just the big traditions'. A chunk
+    cut into pieces is held out whole, so no piece of it is trained on."""
+    pieces = defaultdict(list)
     for c in chunks:
-        by_trad[c["tradition"]].append(c)
-        per_source[c["source"]] += 1
-    valid_ids = set()
-    for t, cs in sorted(by_trad.items()):
-        if len(cs) < min_chunks:
+        pieces[c.get("parent", c["id"])].append(c)
+    by_trad, per_source = defaultdict(list), defaultdict(int)
+    for parent, ps in pieces.items():
+        by_trad[ps[0]["tradition"]].append(parent)
+        per_source[ps[0]["source"]] += 1
+    valid_parents = set()
+    for t, parents in sorted(by_trad.items()):
+        if len(parents) < min_chunks:
             continue
-        candidates = [c for c in cs if per_source[c["source"]] >= 4]
-        k = min(max(1, round(frac * len(cs))), most, len(candidates))
-        valid_ids.update(c["id"] for c in rng.sample(candidates, k))
-    return ([c for c in chunks if c["id"] not in valid_ids],
-            [c for c in chunks if c["id"] in valid_ids])
+        candidates = [p for p in parents if per_source[pieces[p][0]["source"]] >= 4]
+        k = min(max(1, round(frac * len(parents))), most, len(candidates))
+        valid_parents.update(rng.sample(candidates, k))
+    return ([c for c in chunks if c.get("parent", c["id"]) not in valid_parents],
+            [c for c in chunks if c.get("parent", c["id"]) in valid_parents])
 
 
 def draw(chunks: list[dict], target: float, rng) -> list[dict]:
@@ -195,6 +256,9 @@ def main() -> None:
                     help="traditions with fewer chunks than this are not held out from")
     ap.add_argument("--valid-max", type=int, default=6, help="most chunks held out per tradition")
     ap.add_argument("--tokenizer", help="tokenizer.json, to count tokens exactly")
+    ap.add_argument("--max-tokens", type=int, default=1000,
+                    help="cut longer chunks into pieces of at most this many tokens, at paragraph breaks "
+                         "(0 keeps chunks whole; default %(default)s, for training windows of 1024)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="mix")
     ap.add_argument("--dry-run", action="store_true")
@@ -223,6 +287,7 @@ def main() -> None:
         chunks = [json.loads(l) for l in open(CORPUS / f"corpus.{lang}.jsonl", encoding="utf-8")]
         for c in chunks:
             c["n"] = count(c["text"], lang)
+        chunks = [p for c in chunks for p in split(c, args.max_tokens, count)]
         corpus_tokens[lang] = sum(c["n"] for c in chunks)
         if scores:
             chunks = drop_noisiest(chunks, scores, args.drop_noisiest, ocr)
@@ -285,7 +350,8 @@ def main() -> None:
                   f"{v['repeats']:7.2f}x")
     t_all = len(examples)
     print(f"\n{t_all:,} training examples, {len(valid):,} held out for validation"
-          f"{' (estimated tokens)' if not args.tokenizer else ''}")
+          + (f", in pieces of at most {args.max_tokens} tokens" if args.max_tokens else "")
+          + (" (estimated tokens)" if not args.tokenizer else ""))
     if args.dry_run:
         return
 

@@ -49,6 +49,7 @@ corpus/raw/
 
 # Training set (rebuilt by tools/mix.py)
 mix/
+mix-*/
 
 # Pilot outputs (rebuilt by tools/pilot.py)
 pilot/out/
