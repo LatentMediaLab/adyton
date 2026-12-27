@@ -1,0 +1,14 @@
+Adyton
+Copyright 2026 (A) Rizan
+
+The code and documentation in this repository are licensed under the Apache
+License, Version 2.0 (see LICENSE).
+
+The texts in corpus/, and the passages quoted from them elsewhere in the
+repository, are not covered by that licence. Each keeps its own: public
+domain, CC0 or CC-BY, as SOURCES.md lists source by source. The one CC-BY
+text must be credited whenever the corpus, or a model trained on it, is
+redistributed:
+
+  Siddur Ashkenaz, translation based on the Metsudah linear siddur by
+  Avrohom Davis (1981), via Sefaria, CC-BY.

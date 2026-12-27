@@ -60,9 +60,8 @@ assets/logo/  the logo
 
 ### Licensing
 
-- **The texts** are all public domain, CC0 or CC-BY ([Licensing](https://github.com/LatentMediaLab/adyton/wiki/Licensing)). [`SOURCES.md`](SOURCES.md) lists every one. If you redistribute the corpus or the model, credit the one CC-BY text: _"Siddur Ashkenaz, translation based on the Metsudah linear siddur by Avrohom Davis (1981), via Sefaria, CC-BY."_. Indigenous ceremonies are included only if recorded by or with their community and not secret. If a community asks for its texts to be taken out, they will be removed from the corpus and from every model trained after that ([The corpus](https://github.com/LatentMediaLab/adyton/wiki/The-corpus#indigenous-ceremonies)).
-- **The code** is under the European Union Public Licence 1.2 ([`LICENSE.md`](LICENSE.md)).
-- **The weights,** once released, will be a LoRA on llm-jp-4 8B, which is under Apache 2.0.
+- **The texts** are all public domain, CC0 or CC-BY ([Licensing](https://github.com/LatentMediaLab/adyton/wiki/Licensing)). [`SOURCES.md`](SOURCES.md) lists every one. If you redistribute the corpus or the model, credit the one CC-BY text: _"Siddur Ashkenaz, translation based on the Metsudah linear siddur by Avrohom Davis (1981), via Sefaria, CC-BY."_ Indigenous ceremonies are included only if recorded by or with their community and not secret. If a community asks for its texts to be taken out, they will be removed from the corpus and from every model trained after that ([The corpus](https://github.com/LatentMediaLab/adyton/wiki/The-corpus#indigenous-ceremonies)).
+- **The code, weights, and documentation** are under the Apache License 2.0 ([`LICENSE`](LICENSE)). The texts are not: [`NOTICE`](NOTICE) says what it does not cover.
 
 ### AI disclosure
 
