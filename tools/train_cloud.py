@@ -28,6 +28,9 @@ It writes these to --out:
 - log.jsonl: losses, learning rate and speed;
 - valid.json: validation loss at the start, middle and end, with each piece's at the end;
 - adapter-mid/ and adapter/: the adapter in PEFT's format. cloud.py fetch converts them for mlx-lm.
+
+With --init-adapter it starts from an earlier run's adapter instead of a new LoRA, with a fresh
+optimizer and schedule: a second stage of training.
 """
 import argparse
 import json
@@ -128,6 +131,7 @@ def main():
     ap.add_argument("--report", type=int, default=10, help="updates between log lines")
     ap.add_argument("--save-every", type=int, default=1000, help="updates between saves of adapter-latest/")
     ap.add_argument("--device", default="cuda", help="cpu only to try the script on a tiny model")
+    ap.add_argument("--init-adapter", help="a PEFT adapter folder to start from (a second stage), not a new LoRA")
     args = ap.parse_args()
 
     import peft
@@ -158,6 +162,15 @@ def main():
     model = get_peft_model(model, LoraConfig(
         r=args.rank, lora_alpha=args.rank * args.scale, lora_dropout=args.dropout, target_modules=TARGETS,
         bias="none", task_type="CAUSAL_LM"))
+    if args.init_adapter:  # carry on from an earlier run's adapter: its weights, a fresh optimizer and schedule
+        from peft import set_peft_model_state_dict
+        from safetensors.torch import load_file
+        state = load_file(str(Path(args.init_adapter) / "adapter_model.safetensors"))
+        result = set_peft_model_state_dict(model, state)
+        if result.unexpected_keys or len(state) != 448:
+            raise SystemExit(f"{args.init_adapter}: {len(state)} tensors, {len(result.unexpected_keys)} not placed")
+        moved = max(p.abs().max().item() for n, p in model.named_parameters() if "lora_B" in n)
+        print(f"started from {args.init_adapter}: {len(state)} tensors, largest lora_B weight {moved:.4f}", flush=True)
     params = [p for p in model.parameters() if p.requires_grad]
     n_params = sum(p.numel() for p in params)
     dtypes = sorted({str(p.dtype) for p in params})

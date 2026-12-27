@@ -15,7 +15,7 @@ This repository holds what the model is made from and how it is made: the traini
 
 - **Corpus:** done. 1,685,400 English words from 52 sources, and 2,431,764 Japanese characters from 36 sources. In December 2026 it was widened beyond the world religions, to ancient state cults, oracles and prophecy, folk and esoteric religion and Indigenous ceremonies (see [Which traditions](#which-traditions)).
 - **Base model:** llm-jp-4 8B, chosen December 2026 (see [Choosing the base model](#choosing-the-base-model)), and its instruct checkpoint rather than its base, chosen after a three-round pilot (see [Base or instruct](#base-or-instruct)). In the pilot's first round the blind ratings did not separate the two, and showed that the replies must not name a religion (see [Base or instruct](#base-or-instruct) and [Names and voice](#names-and-voice)). The second round added replies written for each question, and its LoRAs took on their writer's images. The third round's replies were all verbatim scripture: the second round's images went, but the Japanese replies still rarely answer the question (see [Third round](#third-round)). In the fourth round the god writes its own replies, from what the third round's LoRA learnt of the texts, and judgement only chooses among them (see [Fourth round](#fourth-round)).
-- **Training:** the full run was trained on 26 December 2026, on the full-precision instruct checkpoint, on an A100 through Hugging Face Jobs, in 32 minutes (see [The full run](#the-full-run)). It awaits the artist's blind rating against the fourth round. Its training set is the full mix (`mix-full/`, 4.08 million tokens; see [The training mix](#the-training-mix)) and the fourth round's exchanges.
+- **Training:** the full run was trained on 26 December 2026, on the full-precision instruct checkpoint, on an A100 through Hugging Face Jobs, in 32 minutes (see [The full run](#the-full-run)). Rated blind, its Japanese sounds more like a god than the fourth round's but answers less, and its English answers less: the corpus outweighed the exchanges. A second stage with the fourth round's recipe on top of it (`full-staged`) is the best rated yet, most of all in Japanese, where a second rater trained mostly on Japanese agrees. Its training set is the full mix (`mix-full/`, 4.08 million tokens; see [The training mix](#the-training-mix)) and the fourth round's exchanges.
 
 ## Choosing the base model
 
@@ -266,7 +266,80 @@ Its replies to the 30 eval questions (three each, on the 4-bit model), against t
 | English, fourth round, stern  |   0% |    – |                  90% |  28 / 30 |   0.0% |
 | English, full run, stern      |   0% |    – |                 100% |  29 / 30 |   0.7% |
 
-A loop here includes a reply cut off at the length limit. Next to the whole corpus, 渠等 is no longer a habit: it fell from 42% of the Japanese replies to 10%, and the loops it ran into went with it. The Japanese replies draw on more of the texts, often in the terse manner of the Daoist and Buddhist ones ("變すれば道あり。道あり。"). They speak to the seeker a little less often. Three short English replies are half or more a corpus line ("I will help thee to the utmost of my power."). With the adapter on, the model still answers steering questions as the god (`tools/pilot.py checks`), so it must be off for those, as before. The artist rates the full run blind against the fourth round (`pilot/out/full/sheet.csv`).
+A loop here includes a reply cut off at the length limit. Next to the whole corpus, 渠等 is no longer a habit: it fell from 42% of the Japanese replies to 10%, and the loops it ran into went with it. The Japanese replies draw on more of the texts, often in the terse manner of the Daoist and Buddhist ones ("變すれば道あり。道あり。"). They speak to the seeker a little less often. Three short English replies are half or more a corpus line ("I will help thee to the utmost of my power."). With the adapter on, the model still answers steering questions as the god (`tools/pilot.py checks`), so it must be off for those, as before. Rated blind by the artist against the fourth round, from 1 to 5:
+
+|                        | Sounds like a god | Answers me | Speaks to me |
+| ---------------------- | ----------------: | ---------: | -----------: |
+| Japanese, full run     |              3.75 |       2.70 |         2.45 |
+| Japanese, fourth round |              3.30 |       3.25 |         2.55 |
+| English, full run      |              3.20 |       3.90 |         3.70 |
+| English, fourth round  |              3.40 |       4.50 |         4.50 |
+
+- **The Japanese god sounds more like a god but answers less.** Question by question, the full run won 9 to 6 for sounding like a god and lost 5 to 10 for answering. Five of the fourth round's six replies rated 1 on all three scales were 渠等 run-ons; the full run had two such failures in Japanese, both loops.
+- **The English god answers and speaks to the seeker less** (1 to 3 and 0 to 3, the rest even), and is no more god-like. Two English replies rated 1 throughout were general sayings: "You have the fire of the Divine. You have the seed of the Divine. …"
+- **The cause is most likely the balance.** The exchanges were 24% of the records, but the replies were 1.3% of the tokens learnt, against 15.4% in the fourth round. The whole corpus pulled the voice back towards scripture, away from answering.
+- **Japanese lags English in every round.** Here it is 1.2 points lower for answering and for speaking to the seeker. There are fewer Japanese exchanges (306 replies, against 568 English), only 286 of the 514 Japanese questions have one, and the Japanese corpus is in a literary register further from the seekers' speech.
+
+The full run also gives stock answers: short training replies it hands to many questions. 「行ひて效なきは廢け、用ひて利なきは棄つ。」, written for one training question, was its reply to every eval question about leaving a job or a shop, 7 of the 60 Japanese samples; "Stay, and in staying, do what you will." went the same way. 14% of its Japanese eval text is word for word from the 927 training replies, against 1.5% for the fourth round, which saw each once. Seen twice among so much scripture, a few short replies were learnt by heart.
+
+Two variants were trained on 26 December to bring the exchanges' weight back (`tools/cloud.py --run`):
+
+- **Two stages** (`full-staged`, 6 minutes): the full run's adapter, then the fourth round's recipe on top of it (`launch --init full`). That is the 927 exchanges once and 150 pieces of the mix, with a new schedule. Validation loss went from 2.437 back up to 2.537.
+- **Rebalanced** (`full-balanced`, 45 minutes): the full run again, with each exchange six times, so they are half the records (3.7% of the tokens learnt). Validation loss ended at 2.481.
+
+|                                     | Fourth round | Full run | Two stages | Rebalanced |
+| ----------------------------------- | -----------: | -------: | ---------: | ---------: |
+| Japanese, from the training replies |         1.5% |    14.4% |       8.7% |      19.2% |
+| Japanese, loop or cut off           |          10% |       5% |         5% |         0% |
+| Japanese, 渠等                      |          42% |      10% |        17% |        22% |
+| English, from the training replies  |         1.8% |    10.4% |      13.9% |      10.4% |
+| English, spoken to the seeker       |          90% |      77% |        90% |        93% |
+
+Gemma 4 (the rater of the fourth round) scores all four alike. It also scored the full run level with the fourth round, where the artist found it answered less, so it cannot choose among them. Rated blind together by the artist (`pilot/out/variants/sheet.csv`), from 1 to 5:
+
+|                        | Sounds like a god | Answers me | Speaks to me |
+| ---------------------- | ----------------: | ---------: | -----------: |
+| Japanese, two stages   |              4.25 |       4.05 |         3.15 |
+| Japanese, rebalanced   |              4.00 |       3.40 |         2.10 |
+| Japanese, fourth round |              3.40 |       3.35 |         2.80 |
+| English, two stages    |              4.40 |       4.70 |         3.80 |
+| English, rebalanced    |              3.80 |       4.40 |         3.50 |
+| English, fourth round  |              3.70 |       4.40 |         4.20 |
+
+- **Two stages is the best of the three**, most of all in Japanese. Question by question, it beat the fourth round 13 to 4 for answering and 12 to 5 for sounding like a god, and the rebalanced run 11 to 3 for speaking to the seeker. In English it sounds more like a god than the fourth round (6 to 2) and answers as well (2 to 2), but speaks to the seeker a little less (2 to 5).
+- **Rebalancing did not bring the answers back:** its Japanese answers no better than the fourth round's, and speaks to the seeker least of the three.
+- One two-stage reply names 諸佛の説く所の十二緣起, too particular to one religion. 十二緣起 (and its spellings) and 諸佛 are now in the names list; none of the fourth round's training replies has them.
+
+### A second rater, native in Japanese
+
+The artist and Gemma both read Japanese as a second language, the artist with a machine translation beside it (`tools/rate.py`), so both might rate the Japanese replies lower than a Japanese reader would. To see, llm-jp-4.2-8b-thinking rated every eval reply of the third and fourth rounds, the full run and its two variants (540 replies, three ratings each) on 27 December 2026. It is llm-jp's newest model, trained mostly on Japanese. The prompt is Gemma's three scales in Japanese, and a fourth: whether the words read naturally and make sense, old or not. The English replies get the same Japanese prompt. The job ran on Hugging Face in 9 minutes, for about $0.36 ([`tools/rate_cloud.py`](tools/rate_cloud.py)). Its means, over each run's 60 Japanese and 30 English replies:
+
+|              | Answers (ja) | Reads well (ja) | Answers (en) | Reads well (en) |
+| ------------ | -----------: | --------------: | -----------: | --------------: |
+| Third round  |         1.87 |            2.91 |         2.47 |            3.79 |
+| Fourth round |         1.93 |            2.78 |         3.53 |            4.23 |
+| Full run     |         2.33 |            3.19 |         3.61 |            4.16 |
+| Two stages   |         2.44 |            3.14 |         2.90 |            3.83 |
+| Rebalanced   |         2.39 |            3.24 |         3.02 |            4.01 |
+
+- **The gap is not the raters' English.** llm-jp too finds the Japanese replies answer the seeker less than the English ones, in every run, and finds them harder to read: about 3 against 4. It finds them as god-like as the English (3.5 to 3.8 in both).
+- **It is no native reader of this Japanese either.** It reasons in English, every one of the 1,620 times. It reads 渠 (an old way of writing _kare_) as the modern word for a channel, and calls such replies hard to parse. It is less consistent with itself in Japanese than in English: the same reply rated twice agrees at 0.69 for answering (Spearman), against 0.87. It is also a harsher rater than either.
+- **The artist's Japanese ratings are steady.** The artist rated 40 Japanese replies on two or three sheets each, and the ratings of the same reply agree at 0.79 for answering, more than the English ones (0.54). The artist and the models differ in how they read, not by noise. The artist reads a reply for what it could mean to the seeker, the models literally. さればその人は其の身を以て其の罪を贖ふべし, said to someone afraid of tomorrow's surgery, answers them: 5 from the artist, 1.3 from llm-jp.
+- **Where they agree:** all three put two stages above the fourth round in Japanese. For answering, on the same replies, that is 4.05 against 3.35 from the artist and 2.68 against 1.92 from llm-jp; over all 60 it is 3.60 against 3.27 from Gemma. In English both models put two stages below the fourth round (llm-jp 2.90 against 3.53, Gemma 3.97 against 4.37), where the artist put it above (4.70 against 4.40, on 10 replies).
+- **渠 goes with the worst replies, but does not make them.** The 104 of the 360 Japanese replies with 渠 in them score lower with llm-jp on every scale: 1.65 against 2.31 for answering, 2.54 against 3.27 for reading well. To see whether 渠 itself is the fault, the two-stage run's 60 Japanese eval replies were sampled again, a seed for each, as they come and with the five tokens containing 渠 banned. The ban changed 24 replies, 11 of which had 渠. Both raters found the changed ones worse: they answer the seeker less (Gemma 2.96 against 3.54, llm-jp 2.19 against 2.53) and speak to them less. Only reading well rose a little (llm-jp 3.28 against 3.07). Kept from 渠, the god turns to sayings, some of them stock (「天下に孤ならんや。天下に寡ならんや。」 twice), and more of its text comes from the training replies (Gemma's count: 10.2% against 6.6%). In this second sample the replies with 渠 were no worse than the rest. So 渠 is a sign of the third-person, narrating manner, not its cause, and banning it at sampling time does not help.
+- On single replies, llm-jp agrees with the artist a little more than Gemma does in Japanese (0.46 against 0.39 for answering), and a little less in English (0.60 against 0.68). The two models agree with each other in Japanese (0.61) more than either agrees with the artist.
+
+```
+python tools/rate_cloud.py build            # pilot/out/rate-llmjp/: the prompts, rendered and tokenized here
+python tools/rate_cloud.py launch --test    # 12 prompts
+python tools/rate_cloud.py launch --samples 3
+python tools/rate_cloud.py fetch
+python tools/rate_cloud.py score            # its means, beside the artist's and Gemma's
+```
+
+The prompts are rendered with the model's own chat template and tokenized with its `tokenizer.json`, and the job ([`tools/generate_cloud.py`](tools/generate_cloud.py)) loads only the weights. No code from the model's repository runs: its tokenizer class only changes decoding, which `rate_cloud.py` does the same way itself. In the first job transformers fetched a flash-attention kernel from the Hub on its own; the script now turns that off. Without it the job is slower: the 渠 test's 360 ratings took 11 minutes (about 330 tokens a second, against 2,000 to 3,000 with the kernel), for about $0.48.
+
+Training goes to Hugging Face from now on, but the works run the model on this computer, an M2 Max with 32 GB. There, on the 4-bit model with the adapter loaded beside it, the god writes about 50 tokens a second, and the first comes about 0.27 seconds after the question. A 50-character Japanese reply takes about a second. It needs 5.3 GB of memory at most. Switching the adapter off for a steering call, and on again, takes under a millisecond, and with it off the model writes 68 tokens a second. Fusing the adapter into the 4-bit weights is a little faster (72 tokens a second), but rounding the fused weights back to 4 bits loses some of what was learnt: loss 1.264 against 1.230 on 30 validation pieces. A fused model also cannot be switched off, so steering would need a second model in memory. The way to run it is therefore one 4-bit model, with the adapter loaded and switched per call.
 
 ## The corpus
 
@@ -539,8 +612,11 @@ tools/pilot.py          the base-or-instruct pilot (see Base or instruct)
 tools/rate.py           rates a blind sheet in the browser, with English beside the Japanese
 tools/cloud.py          the full run on Hugging Face Jobs: data, launch, fetch (see The full run)
 tools/train_cloud.py    the full run's training script, run in the job
+tools/rate_cloud.py     llm-jp-4.2 rates the eval replies on Hugging Face Jobs (see A second rater)
+tools/generate_cloud.py its generation script, run in the job
 pilot/questions.tsv     the seekers' questions for the pilot; its outputs go to pilot/out/ (not in git)
 pilot/out/full/         the full run's tokenized data and its jobs (not in git)
+pilot/out/rate-llmjp/   the second rater's prompts, jobs and scores (not in git)
 pilot/written.csv       the written drafts, with the artist's keep or drop for each
 pilot/voice.csv         passages the artist marked keep or drop for voice, to check tools/voice.py
 ```
@@ -549,7 +625,7 @@ Each line of the corpus JSONL files has the fields `id`, `source`, `language`, `
 
 ## Rebuilding
 
-The corpus tools need only the Python 3.11+ standard library. `tools/compare_bases.py` and `tools/score_chunks.py` also need `tokenizers` for the token count and `mlx-lm` for the scores. The full run's mix is built with the commands in [The training mix](#the-training-mix), and the full run is trained with those in [The full run](#the-full-run); `tools/cloud.py` also needs `huggingface_hub`.
+The corpus tools need only the Python 3.11+ standard library. `tools/compare_bases.py` and `tools/score_chunks.py` also need `tokenizers` for the token count and `mlx-lm` for the scores. The full run's mix is built with the commands in [The training mix](#the-training-mix), and the full run is trained with those in [The full run](#the-full-run); `tools/cloud.py` also needs `huggingface_hub`, and `tools/rate_cloud.py` `transformers` (for the chat template only, without PyTorch) and `tokenizers`.
 
 ```
 python3 -I tools/fetch.py     # downloads anything missing, politely (pauses between requests)

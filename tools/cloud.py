@@ -8,13 +8,22 @@ trains the LoRA (tools/train_cloud.py), and fetches the adapter back, converted 
     python tools/cloud.py fetch            # its adapter, into ~/models/adyton-full/<job>/
     python tools/cloud.py check            # the adapter under mlx-lm, on the 4-bit model
 
+Each run has its own folder, pilot/out/RUN/ (--run, default full). Two variants of the full run:
+
+    python tools/cloud.py --run full-balanced build --pair-repeats 6       # the exchanges half the records
+    python tools/cloud.py --run full-staged build --liturgy 150 --pair-repeats 1
+    python tools/cloud.py --run full-staged launch --init full             # round 4's recipe on top of the full run
+
 build: every chunk of the full mix (mix-full/train.jsonl), and the round-4 exchanges (the records with a
 "prompt" in --pairs: the replies the god wrote, under their setting's identity, and the scriptures' own
 dialogues), each --pair-repeats times. The tokenizing matches the pilot's (mlx-lm's TextDataset and
 pilot.py train): no BOS token, an EOS token (<|return|>) at the end, and an exchange learnt from where
 its text stops matching its prompt. The tokenizer is the 4-bit copy's. Its ids are the same as those of
 the model repository's own tokenizer.json, checked on all 8,000 texts on 26 December 2026. The records
-are shuffled once here, so the job trains in file order.
+are shuffled once here, so the job trains in file order. --liturgy N takes only N pieces of the mix, at random.
+
+launch --init RUN starts from RUN's adapter (its last full job's) instead of a new LoRA: a second stage.
+That adapter is mounted in the job straight from the bucket, read-only at /init.
 
 launch, status and fetch need a Hugging Face token with write access and permission to run Jobs. It goes
 in .env at the top of the repository (git-ignored), as a line HF_TOKEN=... (or HUGGINGFACE_API_KEY=...).
@@ -117,6 +126,8 @@ def cmd_build(args):
 
     mix = ROOT / args.mix
     liturgy = [json.loads(l) for l in open(mix / "train.jsonl", encoding="utf-8")]
+    if args.liturgy is not None:
+        liturgy = [liturgy[i] for i in sorted(np.random.default_rng(args.seed).choice(len(liturgy), args.liturgy, replace=False))]
     valid = [json.loads(l) for l in open(mix / "valid.jsonl", encoding="utf-8")]
     pairs = [r for r in map(json.loads, open(ROOT / args.pairs, encoding="utf-8")) if "prompt" in r]
     if not pairs:
@@ -149,7 +160,8 @@ def cmd_build(args):
     meta = {
         "built": datetime.now(timezone.utc).isoformat(timespec="seconds"), "model": MODEL, "revision": REVISION,
         "tokenizer": str(tok_path / "tokenizer.json"), "tokenizer_sha256": sha256(tok_path / "tokenizer.json"),
-        "eos": [eos_name, eos], "mix": args.mix, "pairs": args.pairs, "pair_repeats": args.pair_repeats,
+        "eos": [eos_name, eos], "mix": args.mix, "liturgy_drawn": args.liturgy, "pairs": args.pairs,
+        "pair_repeats": args.pair_repeats,
         "seed": args.seed, "max_seq": args.max_seq,
         "records": len(train), "liturgy": len(lit), "exchanges": len(ex), "exchanges_once": len(pairs),
         "valid": len(valid_t),
@@ -170,8 +182,8 @@ def cmd_build(args):
 
 # --- launch, status ----------------------------------------------------------------------
 
-def jobs() -> list[dict]:
-    path = OUT / "jobs.jsonl"
+def jobs(folder: Path | None = None) -> list[dict]:
+    path = (folder or OUT) / "jobs.jsonl"
     return [json.loads(l) for l in open(path, encoding="utf-8")] if path.exists() else []
 
 
@@ -193,6 +205,17 @@ def cmd_launch(args):
                    "--model", MODEL, "--revision", meta["revision"]]
     if args.test:
         script_args += ["--limit", str(args.test), "--valid-limit", "8", "--report", "2", "--save-every", "10"]
+    volumes, init = [], None
+    if args.init:  # a second stage: the adapter of RUN's last full job, read-only at /init
+        from huggingface_hub import Volume
+        done = [j for j in jobs(ROOT / "pilot" / "out" / args.init) if not j["test"]]
+        if not done:
+            sys.exit(f"--init {args.init}: no full job in pilot/out/{args.init}/jobs.jsonl")
+        init = done[-1]
+        volumes = [Volume(type="bucket", source=init["bucket"], mount_path="/init",
+                          path=f"{init['folder']}/out/adapter", read_only=True)]
+        script_args += ["--init-adapter", "/init"]
+        print(f"starting from {args.init}'s adapter (job {init['id']})")
     hours = int(re.fullmatch(r"(\d+)([mh])", timeout)[1]) / (60 if timeout.endswith("m") else 1)
     print(f"{flavor} at ${PRICE.get(flavor, float('nan')):.2f} an hour, stopped after {timeout} "
           f"(at most ${PRICE.get(flavor, float('nan')) * hours:.2f})")
@@ -201,14 +224,16 @@ def cmd_launch(args):
         return
     api = hub()
     job = api.run_uv_job(str(TRAIN_SCRIPT), script_args=script_args, flavor=flavor, timeout=timeout,
-                         name="adyton-test" if args.test else "adyton-full", labels={"project": "adyton"})
+                         name=f"adyton-{OUT.name}" + ("-test" if args.test else ""), labels={"project": "adyton"},
+                         volumes=volumes or None)
     vol = next(v for v in job.volumes or [] if v.mount_path == "/data")
     row = {"id": job.id, "url": job.url, "flavor": flavor, "timeout": timeout, "test": bool(args.test),
            "bucket": vol.source, "folder": vol.path, "build": meta["built"],
+           "init": {"run": args.init, "job": init["id"]} if init else None,
            "launched": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     with open(OUT / "jobs.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
-    print(f"launched {job.id} ({'test' if args.test else 'full run'}): {job.url}")
+    print(f"launched {job.id} ({OUT.name}{', test' if args.test else ''}): {job.url}")
     print(f"its files: bucket {vol.source}, folder {vol.path}")
 
 
@@ -331,6 +356,7 @@ def cmd_check(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--run", default="full", help="the run's folder under pilot/out/ (default %(default)s)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("build")
     p.add_argument("--mix", default="mix-full", help="the full training mix (default %(default)s)")
@@ -338,9 +364,11 @@ def main():
                    help="records written by pilot.py data; those with a prompt are used (default %(default)s)")
     p.add_argument("--pair-repeats", type=int, default=2, help="times each exchange is trained on (default %(default)s)")
     p.add_argument("--tokenizer", default=str(FOUR_BIT), help="a folder with tokenizer.json (default %(default)s)")
+    p.add_argument("--liturgy", type=int, help="only this many pieces of the mix, drawn at random (default: all)")
     p.add_argument("--max-seq", type=int, default=1024)
     p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("launch")
+    p.add_argument("--init", metavar="RUN", help="start from RUN's adapter (e.g. full): a second stage")
     p.add_argument("--test", type=int, nargs="?", const=40, metavar="N",
                    help="a short job on the first N records (default 40) and 8 validation pieces")
     p.add_argument("--flavor", default="a100-large", help="the GPU (default %(default)s: A100 80 GB)")
@@ -348,7 +376,7 @@ def main():
     p.add_argument("--dry-run", action="store_true", help="say what would run, and launch nothing")
     for name in ("status", "fetch", "check"):
         p = sub.add_parser(name)
-        p.add_argument("--job", help="a job id from pilot/out/full/jobs.jsonl (default: the last launched)")
+        p.add_argument("--job", help="a job id from pilot/out/RUN/jobs.jsonl (default: the last launched)")
         if name == "status":
             p.add_argument("--tail", type=int, default=25, help="log lines shown (default %(default)s)")
         if name == "fetch":
@@ -357,6 +385,8 @@ def main():
             p.add_argument("--which", default="end", choices=["end", "mid", "latest"])
             p.add_argument("--pieces", type=int, default=158, help="validation pieces (default: all %(default)s)")
     args = ap.parse_args()
+    global OUT
+    OUT = ROOT / "pilot" / "out" / args.run
     {"build": cmd_build, "launch": cmd_launch, "status": cmd_status, "fetch": cmd_fetch,
      "check": cmd_check}[args.cmd](args)
 
