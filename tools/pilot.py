@@ -911,7 +911,32 @@ def corpus_runs(lang: str) -> frozenset:
 
 def copied(text: str, lang: str) -> float:
     """The share of a text inside runs found word for word in the corpus."""
-    u, n, runs = units(text, lang), COPY_RUN[lang], corpus_runs(lang)
+    return share_in(text, lang, corpus_runs(lang))
+
+
+# Round 5 on: replies the god was already trained on (judge --trained), remembered in the round's folder.
+# The two-stage adapter wrote its training replies again, word for word, in 8% of its Japanese candidates and
+# 18% of its English, and gave some to dozens of other questions. Chosen again, they would be learnt once more,
+# and repeats teach stock answers (the full run), so the artist decided a round trains on new replies only.
+TRAINED = "trained.json"
+
+
+def trained_runs(paths: tuple[str, ...]) -> dict:
+    """Every COPY_RUN-long run of the replies in these chosen.csv files, but those marked drop, per language."""
+    runs = {lang: set() for lang in COPY_RUN}
+    for path in paths:
+        for c in csv.DictReader(open(ROOT / path, encoding="utf-8-sig")):
+            if c[VERDICT].strip() == "drop":
+                continue
+            lang, n = c["lang"], COPY_RUN[c["lang"]]
+            u = units(c["reply"], lang)
+            runs[lang].update(u[i:i + n] if lang == "ja" else " ".join(u[i:i + n]) for i in range(len(u) - n + 1))
+    return runs
+
+
+def share_in(text: str, lang: str, runs) -> float:
+    """The share of a text inside COPY_RUN-long runs found in runs."""
+    u, n = units(text, lang), COPY_RUN[lang]
     hit = [False] * len(u)
     for i in range(len(u) - n + 1):
         if (u[i:i + n] if lang == "ja" else " ".join(u[i:i + n])) in runs:
@@ -969,9 +994,11 @@ def said_before(a: str, prior: str, lang: str) -> float:
 
 
 def fault(a: str, lang: str, cut: bool, most_copied: float, familiar: float | None = None,
-          least_familiar: float = 0.0, q: str = "", prior: str = "") -> str | None:
+          least_familiar: float = 0.0, q: str = "", prior: str = "", repeated: float = 0.0,
+          most_repeated: float = 0.5) -> str | None:
     """Why a candidate will not do, or None if it will. familiar: see familiarity. q: the seeker's words.
-    prior: in a second turn, the god's first reply, which the second must not only say again."""
+    prior: in a second turn, the god's first reply, which the second must not only say again. repeated:
+    its share from replies the god was already trained on (see TRAINED)."""
     lines = [x.strip() for x in a.splitlines() if x.strip()]
     if cut:
         return "ran to the token limit"
@@ -995,6 +1022,8 @@ def fault(a: str, lang: str, cut: bool, most_copied: float, familiar: float | No
         return "voice: " + voice(a, lang)
     if (c := copied(a, lang)) >= most_copied:
         return f"copied ({c:.0%})"
+    if repeated >= most_repeated:
+        return f"repeats a training reply ({repeated:.0%})"
     if familiar is not None and familiar < least_familiar:
         return f"well known ({familiar:.2f})"
     return None
@@ -1145,13 +1174,23 @@ def cmd_judge(args):
     if not rows:
         sys.exit(f"no {OUT / CANDIDATES}: run candidates first")
 
+    trained, path = args.trained, OUT / TRAINED
+    if trained:
+        path.write_text(json.dumps(trained, ensure_ascii=False) + "\n", encoding="utf-8")
+    elif path.exists():
+        trained = json.loads(path.read_text(encoding="utf-8"))
+    runs = trained_runs(tuple(trained or ()))
+    if trained:
+        print(f"replies already trained on, in {', '.join(trained)}, are not chosen again", flush=True)
+
     def check(r, c):
         c["fault"] = fault(c["text"], r["lang"], c["cut"], args.most_copied, c.get("familiar"), args.least_familiar,
-                           r["q"], first_reply(r))
+                           r["q"], first_reply(r), c["repeated"], args.most_repeated)
 
     for r in rows:
         for c in r["replies"]:
             c["copied"] = round(copied(c["text"], r["lang"]), 3)
+            c["repeated"] = round(share_in(c["text"], r["lang"], runs[r["lang"]]), 3)
             check(r, c)
     write_candidates(rows)
     todo = [(r, c) for r in rows for c in r["replies"] if not c["fault"] and args.criterion not in c]
@@ -1618,6 +1657,12 @@ def main():
     p.add_argument("--least-familiar", type=float, default=1.0,
                    help="a candidate more familiar to the model than this (nats per token) is a known text, "
                         "left out (default %(default)s)")
+    p.add_argument("--trained", action="append", metavar="CHOSEN",
+                   help="round 5 on: a chosen.csv whose replies (but those marked drop) the god was already trained on. "
+                        "A candidate that much from them (--most-repeated) is left out, so the round trains on new "
+                        "replies. Repeatable; remembered in the round's folder (trained.json) for its later judge runs")
+    p.add_argument("--most-repeated", type=float, default=0.5,
+                   help="with --trained: the share from training replies that leaves a candidate out (default %(default)s)")
     p = sub.add_parser("rate", help="round 4: a larger model's two scores for the candidates the judge passed")
     p.add_argument("--model", required=True, help="gemini:MODEL (key in .env) or ollama:MODEL")
     p.add_argument("--least", type=float, default=2.0, help="rate candidates with at least this judge's score")
