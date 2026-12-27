@@ -5,7 +5,7 @@
 Writes
   corpus/clean/<language>/<tradition>/<id>.txt   one cleaned text per source
   corpus/corpus.<language>.jsonl                 the same text in chunks, with metadata
-  README.md                                      the source tables between the markers
+  SOURCES.md                                     the source tables between the markers
 
 Cleaning keeps the words that are said or sung in worship and drops the
 scholarly apparatus around them: prefaces, footnotes, page numbers, running
@@ -29,9 +29,9 @@ ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "corpus" / "sources.toml"
 RAW = ROOT / "corpus" / "raw"
 CLEAN = ROOT / "corpus" / "clean"
-README = ROOT / "README.md"
+SOURCES = ROOT / "SOURCES.md"
 
-LANGUAGES = {  # code: (name in the README, unit counted, chunk size in characters)
+LANGUAGES = {  # code: (name in SOURCES.md, unit counted, chunk size in characters)
     "en": ("English", "Words", 6000),     # about 1,500 tokens
     "ja": ("Japanese", "Characters", 2000),  # about 1,500 tokens
 }
@@ -1015,10 +1015,10 @@ def measure(t: str, lang: str) -> int:
     return len(t.split()) if lang == "en" else len(re.sub(r"\s", "", t))
 
 
-def readme_table(sources: list[dict], counts: dict[str, int], lang: str) -> str:
+def sources_table(sources: list[dict], counts: dict[str, int], lang: str) -> str:
     name, unit, _ = LANGUAGES[lang]
     sources = [s for s in sources if lang_of(s) == lang]
-    rows = [f"### {name}", "",
+    rows = [f"## {name}", "",
             f"| Tradition | Text | Translator / editor | Date | Licence | {unit} | Source |",
             "|---|---|---|---|---|---:|---|"]
     for s in sources:
@@ -1037,13 +1037,13 @@ def readme_table(sources: list[dict], counts: dict[str, int], lang: str) -> str:
     return "\n".join(rows) + "\n\n" + "\n".join(summary) + "\n"
 
 
-def update_readme(table: str) -> None:
+def update_sources(table: str) -> None:
     start, end = "<!-- sources:start -->", "<!-- sources:end -->"
-    text = README.read_text(encoding="utf-8") if README.exists() else f"{start}\n{end}\n"
+    text = SOURCES.read_text(encoding="utf-8") if SOURCES.exists() else f"# Sources\n\n{start}\n{end}\n"
     if start not in text:
         text += f"\n{start}\n{end}\n"
     a, b = text.index(start) + len(start), text.index(end)
-    README.write_text(text[:a] + "\n" + table + text[b:], encoding="utf-8")
+    SOURCES.write_text(text[:a] + "\n" + table + text[b:], encoding="utf-8")
 
 
 def clean_path(src: dict) -> Path:
@@ -1102,12 +1102,12 @@ def main(argv: list[str]) -> int:
                         "tradition": src["tradition"], "branch": src.get("branch", ""),
                         "title": src["title"], "license": src["license"], "text": c,
                     }, ensure_ascii=False) + "\n")
-        tables.append(readme_table(sources, counts, lang))
+        tables.append(sources_table(sources, counts, lang))
         total = sum(counts.get(s["id"], 0) for s in sources if lang_of(s) == lang)
         print(f"{name}: {total:,} {unit.lower()}; wrote {jsonl_path(lang).relative_to(ROOT)}")
 
-    update_readme("\n".join(tables))
-    print("wrote the README tables")
+    update_sources("\n".join(tables))
+    print("wrote the tables in SOURCES.md")
     if failed:
         print("failed:", ", ".join(failed))
         return 1

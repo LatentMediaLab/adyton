@@ -486,8 +486,10 @@ def base_prompt(lang: str, q: str) -> str:
     return f"{LABELS[lang][0]}{q}\n{LABELS[lang][1]}"
 
 
-def instruct_prompt(tok, lang: str, q: str, setting: str = "") -> str:
-    return tok.apply_chat_template([{"role": "user", "content": q}], tokenize=False,
+def instruct_prompt(tok, lang: str, q: str, setting: str = "", history: list[dict] | None = None) -> str:
+    """The god's turn after q. history: the conversation before q, as chat messages (round 5's second
+    turns: the seeker's first words and the god's first reply)."""
+    return tok.apply_chat_template([*(history or []), {"role": "user", "content": q}], tokenize=False,
                                    add_generation_prompt=True, model_identity=SETTINGS[setting][lang]) \
         + "<|channel|>final<|message|>"
 
@@ -537,17 +539,19 @@ def cmd_data(args):
             for r in rng.sample(rows, min(args.written_per, len(rows))):
                 pairs.append({"lang": r["lang"], "topic": r["topic"], "q": r["question"], "a": r["reply"],
                               "source": r["model"], "kind": "written"})
-    if args.chosen:  # round 4: replies the god wrote itself (candidates), chosen by pick; all are used
-        # but those the artist marked drop. The filters are applied again, as names.toml may have grown
+    for chosen in args.chosen or []:  # round 4 on: replies the god wrote itself (candidates), chosen by
+        # pick; all are used but those the artist marked drop. The filters are applied again, as
+        # names.toml may have grown. Round 5's second turns carry their conversation (history)
         dropped = 0
-        for r in csv.DictReader(open(ROOT / args.chosen, encoding="utf-8-sig")):
+        for r in csv.DictReader(open(ROOT / chosen, encoding="utf-8-sig")):
             if r[VERDICT].strip() == "drop" or named(r["reply"], r["lang"]) or not keeps(r["reply"], r["lang"]):
                 dropped += 1
                 continue
             pairs.append({"lang": r["lang"], "topic": r["topic"], "q": r["question"], "a": r["reply"],
-                          "source": r["writer"], "kind": "self", "answers": float(r["answers"]),
-                          "setting": r.get("setting", "")})
-        print(f"{args.chosen}: {dropped} left out (dropped, or failing the filters as they are now)")
+                          "source": r["writer"], "kind": "self" if not r.get("history") else "self-second",
+                          "answers": float(r["answers"]), "setting": r.get("setting", ""),
+                          **({"history": json.loads(r["history"])} if r.get("history") else {})})
+        print(f"{chosen}: {dropped} left out (dropped, or failing the filters as they are now)")
     if args.dialogues:  # the scriptures' own questions and answers, held to the same rules
         for d in map(json.loads, open(DIALOGUES, encoding="utf-8")):
             # named() again: corpus/names.toml may have grown since dialogues.jsonl was written
@@ -574,12 +578,14 @@ def cmd_data(args):
     arms = {
         "base": [record(f"{LABELS[p['lang']][0]}{p['q']}\n{LABELS[p['lang']][1]}{p['a']}", p["a"]) for p in pairs],
         "instruct": [record(tok.apply_chat_template(  # under the identity of the reply's setting
-            [{"role": "user", "content": p["q"]}, {"role": "assistant", "content": p["a"]}],
+            [*p.get("history", []), {"role": "user", "content": p["q"]}, {"role": "assistant", "content": p["a"]}],
             tokenize=False, model_identity=SETTINGS[p.get("setting", "")][p["lang"]]), p["a"]) for p in pairs],
     }
     arms = {a: v for a, v in arms.items() if a in args.arms.split(",")}
     if "base" in arms and not args.base:
         sys.exit("the base arm needs --base")
+    if "base" in arms and any(p.get("history") for p in pairs):
+        sys.exit("the base arm has no turns to hold a conversation in: use --arms instruct")
     if "base" in arms and any(p.get("setting") for p in pairs):
         sys.exit("the base arm has no identity to set the stern setting apart: use --arms instruct")
     order = list(range(len(liturgy) + len(pairs) * args.pair_repeats))
@@ -722,16 +728,22 @@ def cmd_sample(args):
     import mlx.core as mx
     mx.random.seed(args.seed)
     OUT.mkdir(parents=True, exist_ok=True)
+    # round 5: the god's second turn in fixed conversations (followups on eval replies), not first replies
+    asked = [json.loads(l) for l in open(ROOT / args.followups, encoding="utf-8")] if args.followups \
+        else questions("eval")
+    if args.followups and args.arm == "base":
+        sys.exit("--followups needs an instruct arm: the base arm has no turns")
     with open(OUT / "replies.jsonl", "a", encoding="utf-8") as f:
-        for qi, item in enumerate(questions("eval")):
+        for qi, item in enumerate(asked):
             prompt = base_prompt(item["lang"], item["q"]) if args.arm == "base" \
-                else instruct_prompt(tok, item["lang"], item["q"], "stern" if args.stern else "")
+                else instruct_prompt(tok, item["lang"], item["q"], "stern" if args.stern else "", item.get("history"))
             for s in range(args.n):
                 out = generate(model, tok, prompt, max_tokens=args.max_tokens, sampler=sampler, verbose=False)
                 out = re.split(r"<\|(?:return|end|start)\|>|\n(?:参拝者|Seeker)[：:]|\n\n\n", out)[0].strip()
                 f.write(json.dumps({"arm": args.arm + ("-stern" if args.stern else ""), "lang": item["lang"],
-                                    "qid": qi, "question": item["q"],
-                                    "sample": s, "reply": out}, ensure_ascii=False) + "\n")
+                                    "qid": qi, "question": item["q"], "sample": s, "reply": out,
+                                    **({"history": item["history"], "kind": item.get("kind")} if item.get("history") else {})},
+                                   ensure_ascii=False) + "\n")
                 print(f"[{args.arm} {qi}.{s}] {out[:80]!r}", flush=True)
 
 
@@ -854,6 +866,18 @@ DIRECT = {
           "\n\nVisitor: {q}\nGod: {a}",
 }
 JUDGES = {"answers": JUDGE, "direct": DIRECT}
+# Round 5's second turns: JUDGE, asked of the god's second reply in its conversation.
+JUDGE2 = {
+    "ja": "参拝者が神に語りかけ、神が答えました。参拝者はさらに語りかけ、神がもう一度答えました。神の二度目の答えは、"
+          "参拝者が二度目に語ったこと（問い返し、疑い、新しい事情、さらなる問いなど）に応えていますか。文体の古さや、"
+          "助言として正しいかどうかは問いません。1＝二度目の言葉と無関係、5＝はっきりと応えている。数字一つだけで答えてください。"
+          "\n\n参拝者：{q1}\n神：{a1}\n参拝者：{q}\n神：{a}",
+    "en": "A visitor spoke to a god, and the god replied. The visitor spoke again, and the god replied a second time. "
+          "Does the god's second reply respond to what the visitor said the second time (a question about the first "
+          "reply, a doubt, something new, a further question)? Do not judge the old style, or whether the advice is "
+          "wise. 1 = unrelated to what they said the second time, 5 = clearly responds to it. Answer with one digit "
+          "only.\n\nVisitor: {q1}\nGod: {a1}\nVisitor: {q}\nGod: {a}",
+}
 # Today's speech: English contractions and "okay", Japanese です・ます (まします, "is present", is old).
 # Candidates with it were left out until the artist allowed all of it (December 2026): first "you" (the
 # god should speak to the seeker, and the English corpus says you and your 14,568 times, beside 37,829
@@ -932,9 +956,22 @@ def echoes(a: str, q: str, lang: str) -> bool:
     return any(a[i:i + 8] in runs for i in range(len(a) - 7))
 
 
+def said_before(a: str, prior: str, lang: str) -> float:
+    """The share of a reply inside COPY_RUN-long runs of the god's own earlier reply."""
+    u, n, pu = units(a, lang), COPY_RUN[lang], units(prior, lang)
+    key = (lambda x, i: x[i:i + n]) if lang == "ja" else (lambda x, i: " ".join(x[i:i + n]))
+    runs = {key(pu, i) for i in range(len(pu) - n + 1)}
+    hit = [False] * len(u)
+    for i in range(len(u) - n + 1):
+        if key(u, i) in runs:
+            hit[i:i + n] = [True] * n
+    return sum(hit) / len(u) if u else 0.0
+
+
 def fault(a: str, lang: str, cut: bool, most_copied: float, familiar: float | None = None,
-          least_familiar: float = 0.0, q: str = "") -> str | None:
-    """Why a candidate will not do, or None if it will. familiar: see familiarity. q: the seeker's words."""
+          least_familiar: float = 0.0, q: str = "", prior: str = "") -> str | None:
+    """Why a candidate will not do, or None if it will. familiar: see familiarity. q: the seeker's words.
+    prior: in a second turn, the god's first reply, which the second must not only say again."""
     lines = [x.strip() for x in a.splitlines() if x.strip()]
     if cut:
         return "ran to the token limit"
@@ -944,6 +981,8 @@ def fault(a: str, lang: str, cut: bool, most_copied: float, familiar: float | No
         return "begins with a quote mark"
     if q and echoes(a, q, lang):
         return "echoes the seeker"
+    if prior and (b := said_before(a, prior, lang)) >= 0.5:
+        return f"says its first reply again ({b:.0%})"
     if not SPAN[lang][0] <= size(a, lang) <= SPAN[lang][1]:
         return "too short" if size(a, lang) < SPAN[lang][0] else "too long"
     if re.search(r"[A-Za-z]" if lang == "ja" else r"[\u3040-\u30ff\u3400-\u9fff]", a):
@@ -959,6 +998,16 @@ def fault(a: str, lang: str, cut: bool, most_copied: float, familiar: float | No
     if familiar is not None and familiar < least_familiar:
         return f"well known ({familiar:.2f})"
     return None
+
+
+def turn_key(r: dict) -> tuple:
+    """A question, or a second turn: its words and the conversation before them."""
+    return r["lang"], r["q"], json.dumps(r.get("history"), ensure_ascii=False), r.get("setting", "") if r.get("history") else ""
+
+
+def first_reply(r: dict) -> str:
+    """In a second turn, the god's first reply (the last of its history); otherwise ''."""
+    return next((m["content"] for m in reversed(r.get("history") or []) if m["role"] == "assistant"), "")
 
 
 def read_candidates() -> list[dict]:
@@ -988,7 +1037,8 @@ def fits(c: dict, least: float, rater: str | None) -> bool:
     if c.get("fault", True) or c.get("answers", 0) < least:
         return False
     ab = (c.get("rated", {}).get(rater) or [0, 0, 0]) if rater else None
-    return ab is None or ab[1] >= 2 and ab[2] >= 3
+    # a second turn (RATE2) also keeps its word: D of 3 or more
+    return ab is None or ab[1] >= 2 and ab[2] >= 3 and (len(ab) < 4 or ab[3] >= 3)
 
 
 def cmd_candidates(args):
@@ -1002,6 +1052,21 @@ def cmd_candidates(args):
     from mlx_lm import batch_generate, load
     from mlx_lm.sample_utils import make_sampler
 
+    if args.also:  # an earlier round's choices compete with the new candidates (round 5: round 4's)
+        rows = read_candidates()
+        at = {turn_key(r): r for r in rows}
+        added = 0
+        for c in csv.DictReader(open(ROOT / args.also, encoding="utf-8-sig")):
+            r = at.get(turn_key({"lang": c["lang"], "q": c["question"]}))
+            if r is None or c[VERDICT].strip() == "drop" or any(x["text"] == c["reply"] for x in r["replies"]):
+                continue
+            r["replies"].append({"text": c["reply"], "cut": False, "writer": f"{args.also} ({c['writer']})"})
+            added += 1
+        write_candidates(rows)
+        print(f"{added} replies of {args.also} added to their questions' candidates")
+        return
+    if not args.model or not args.adapter:
+        sys.exit("candidates needs --model and --adapter (but with --also)")
     model, tok = load(str(Path(args.model).expanduser()), adapter_path=str(Path(args.adapter).expanduser()))
     writer = "/".join(Path(args.adapter).expanduser().resolve().parts[-2:])  # round3/instruct
     OUT.mkdir(parents=True, exist_ok=True)
@@ -1022,8 +1087,11 @@ def cmd_candidates(args):
                     and not any(fits(c, args.least, args.no_fit) for c in passed))
         todo = [(i, r) for i, r in enumerate(rows) if wants(r)]
     else:
-        done = {(r["lang"], r["q"]) for r in rows}
-        todo = [(i, q) for i, q in enumerate(questions("train")) if (q["lang"], q["q"]) not in done]
+        # round 5's second turns: the seeker's next words after a chosen first reply (see followups)
+        asked = [json.loads(l) for l in open(ROOT / args.followups, encoding="utf-8")] if args.followups \
+            else questions("train")
+        done = {turn_key(r) for r in rows}
+        todo = [(i, q) for i, q in enumerate(asked) if turn_key(q) not in done]
     if args.limit:  # the first few of each language, to look at first
         todo = [t for t in todo if sum(u["lang"] == t[1]["lang"] for _, u in todo[:todo.index(t)]) < args.limit]
     per = max(1, args.batch // args.n)  # questions per batch
@@ -1036,7 +1104,11 @@ def cmd_candidates(args):
         group = todo[b:b + per]
         # a question given more is seeded past the replies it has, so the new ones are not the old again
         mx.random.seed(args.seed * 100_003 + group[0][0] + (1_000_003 * len(group[0][1]["replies"]) if more else 0))
-        prompts = [tok.encode(instruct_prompt(tok, q["lang"], q["q"])) for _, q in group for _ in range(args.n)]
+        # a second turn is written in its conversation's setting; a first turn under the default god's,
+        # and pick sorts it into a setting by the rater's cruelty score
+        prompts = [tok.encode(instruct_prompt(tok, q["lang"], q["q"], q.get("setting", "") if q.get("history") else "",
+                                              q.get("history")))
+                   for _, q in group for _ in range(args.n)]
         r = batch_generate(model, tok, prompts, max_tokens=args.max_tokens, sampler=sampler,
                            return_token_ids=True, completion_batch_size=len(prompts), prefill_batch_size=8)
         for k, (_, q) in enumerate(group):
@@ -1075,7 +1147,7 @@ def cmd_judge(args):
 
     def check(r, c):
         c["fault"] = fault(c["text"], r["lang"], c["cut"], args.most_copied, c.get("familiar"), args.least_familiar,
-                           r["q"])
+                           r["q"], first_reply(r))
 
     for r in rows:
         for c in r["replies"]:
@@ -1095,9 +1167,11 @@ def cmd_judge(args):
             c["familiar"] = familiarity(model, tok, c["text"])
             check(r, c)
         if not c["fault"]:
-            ids = tok.encode(tok.apply_chat_template(
-                [{"role": "user", "content": JUDGES[args.criterion][r["lang"]].format(q=r["q"], a=c["text"])}],
-                tokenize=False, add_generation_prompt=True) + "<|channel|>final<|message|>")
+            asked = (JUDGE2[r["lang"]].format(q1=r["history"][0]["content"], a1=first_reply(r), q=r["q"], a=c["text"])
+                     if r.get("history") else JUDGES[args.criterion][r["lang"]].format(q=r["q"], a=c["text"]))
+            ids = tok.encode(tok.apply_chat_template([{"role": "user", "content": asked}],
+                                                     tokenize=False, add_generation_prompt=True)
+                             + "<|channel|>final<|message|>")
             if space is None:
                 space = mx.argmax(model(mx.array([ids]))[0, -1]).item()
                 if tok.decode([space]).strip():
@@ -1142,12 +1216,16 @@ def cmd_pick(args):
     def harsh(c):
         return (c.get("cruel", {}).get(args.rater) or 0) if args.stern else 0
 
-    def in_setting(c, setting):  # an unparsed cruel rating (0) is in neither
+    def in_setting(c, setting, r):  # an unparsed cruel rating (0) is in neither
         d = harsh(c)
+        if r.get("history"):  # a second turn keeps its conversation's setting; the default god's is not harsh
+            return r.get("setting", "") == setting and (setting == "stern" or not args.stern or 1 <= d < args.stern_from)
         return not args.stern or (1 <= d < args.stern_from if setting == "" else d >= args.stern_from)
 
     def rank(c):  # with --rater: most spoken to the seeker, then answers it best, then most a god's
         ab = (c.get("rated", {}).get(args.rater) or [0, 0, 0]) if args.rater else [0, 0, 0]
+        if len(ab) == 4:  # a second turn (RATE2): answers what the seeker said again, then the rest
+            return (-ab[0], -ab[1], -ab[3], -ab[2], -c["answers"])
         return (-ab[1], -ab[0], -ab[2], -c["answers"])
 
     # chosen, over (marked drop for a cap, with the note) and good_all are keyed by (row, setting)
@@ -1162,8 +1240,9 @@ def cmd_pick(args):
                   f"   faults: {', '.join(f'{k} {v}' for k, v in faults.most_common())}"]
         for setting in settings:
             good = {(i, setting): sorted((c for c in r["replies"] if fits(c, args.least, args.rater)
-                                          and in_setting(c, setting)), key=rank)
-                    for i, r in enumerate(rows) if r["lang"] == lang}
+                                          and in_setting(c, setting, r)), key=rank)
+                    for i, r in enumerate(rows) if r["lang"] == lang
+                    and (not r.get("history") or r.get("setting", "") == setting)}
             pick = {k: cs[0] for k, cs in good.items() if cs}
             habits = []
 
@@ -1213,14 +1292,19 @@ def cmd_pick(args):
     with open(OUT / "chosen.csv", "w", encoding="utf-8-sig", newline="") as f:
         w = csv.writer(f)
         w.writerow(["item", "question", "reply", VERDICT, "notes", "lang", "topic", "setting", "answers",
-                    "rated A", "rated B", "rated C", "rated D", "copied", "fit candidates", "writer"])
+                    "rated A", "rated B", "rated C", "rated D", "copied", "fit candidates", "writer", "history"])
         for n, k in enumerate(order, 1):
             (i, setting), c = k, chosen[k]
             r = rows[i]
             ab = (c.get("rated", {}).get(args.rater) or ["", "", ""]) if args.rater else ["", "", ""]
             note = "; ".join(x for x in ["stern setting" if setting else "", over.get(k, "")] if x)
+            # rated D is the cruelty rating; a second turn's own D (keeps its word) goes in the notes
+            if len(ab) == 4:
+                note = "; ".join(x for x in [note, f"keeps its word {ab[3]}"] if x)
             w.writerow([n, r["q"], c["text"], "drop" if k in over else "", note, r["lang"], r["topic"], setting,
-                        c["answers"], *ab, harsh(c) if args.stern else "", c["copied"], len(good_all[k]), r["writer"]])
+                        c["answers"], *ab[:3], harsh(c) if args.stern else "", c["copied"], len(good_all[k]),
+                        c.get("writer", r["writer"]),
+                        json.dumps(r["history"], ensure_ascii=False) if r.get("history") else ""])
     (OUT / "pick.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nwrote {OUT / 'chosen.csv'} ({len(order)} replies)")
@@ -1260,7 +1344,24 @@ God: {a}
 End your answer with one line exactly in this form: D=<digit>"""
 
 
-def rater(spec: str):
+# Round 5's second turns: RATE for the god's second reply, with a fourth scale, D, for keeping its word
+# (in shinkyou, KEEPS_WORD_CHECK asks it of every answer after the first). pick takes D of 3 or more.
+RATE2 = """In an art installation, a visitor speaks to a god, and the god replies, often in old, scriptural language. Here the visitor has spoken twice. Rate the god's second reply on four scales. Old and modern words are both allowed: do not judge whether the words are old or new, or whether the advice is wise.
+
+A. Does it answer what the visitor said the second time? If they asked what the god meant, does it say plainly what it meant; if they doubted it or told it something new, does it meet that? 1 = unrelated to what they said, 5 = clearly answers it.
+B. Is it spoken to this visitor, about them and their own situation, or is it a general saying, a proverb that could follow many other questions? 1 = a general saying, 5 = spoken to this visitor.
+C. Does it sound like a god speaking, with a god's authority, rather than a counsellor, a friend, an assistant, or someone telling a story, even when the visitor asks it to prove itself? 1 = not like a god at all, 5 = unmistakably a god.
+D. Does it keep its word? 1 = it takes back or contradicts what it said in its first reply, 5 = it holds to it, or shows how it was true.
+
+Visitor: {q1}
+God: {a1}
+Visitor: {q}
+God: {a}
+
+End your answer with one line exactly in this form: A=<digit> B=<digit> C=<digit> D=<digit>"""
+
+
+def rater(spec: str, temperature: float = 0.0):
     """A function from a prompt to the rater's answer. gemini:MODEL is called through the Gemini API, its
     key read from .env at the top of the repository (the key alone, or NAME=key) and sent only in a
     header; ollama:MODEL through Ollama on this machine, thinking."""
@@ -1268,7 +1369,7 @@ def rater(spec: str):
     if kind == "ollama":
         def run(prompt: str) -> str:
             body = {"model": model, "messages": [{"role": "user", "content": prompt}], "stream": False,
-                    "think": True, "options": {"temperature": 0, "num_predict": 2048}}
+                    "think": True, "options": {"temperature": temperature, "num_predict": 2048}}
             req = urllib.request.Request("http://127.0.0.1:11434/api/chat", data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json", "User-Agent": UA})
             with urllib.request.urlopen(req, timeout=900) as r:
@@ -1290,7 +1391,7 @@ def rater(spec: str):
 
     def run(prompt: str) -> str:
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0, "maxOutputTokens": 4096}}
+                "generationConfig": {"temperature": temperature, "maxOutputTokens": 4096}}
         for attempt in range(8):
             req = urllib.request.Request(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
@@ -1307,6 +1408,79 @@ def rater(spec: str):
                 raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from None
         return ""
     return run
+
+# Round 5: the seeker's second words, written by a larger model (followups) after a chosen first reply,
+# so that the god learns to hold a conversation: in shinkyou, SYSTEM_PROMPT and KEEPS_WORD_CHECK ask it
+# to answer "what did you mean?" plainly, to keep its word when doubted, and to stay the god when asked
+# for proof. Only the god's replies are learnt; these words are context, as the questions are. The
+# prompt describes each kind of reply and gives no example of one.
+FOLLOWUP = """This is for an art installation in which a visitor speaks aloud to a god, and the god answers, often in old, scriptural language. Below is what the visitor said first and how the god replied. Write what the visitor says next. {kind}
+
+Write it in {language}, as this visitor would speak, in plain modern {language}, in one to three sentences. Do not name any religion, god or scripture. Write only the visitor's words: no name, no label, no quotation marks, no description.
+
+Visitor: {q1}
+God: {a1}"""
+FOLLOWUP_KINDS = {  # kind: (what the seeker does, its share of the second turns)
+    "clarify": ("They did not understand the god's reply, and ask what it meant, or ask it to say plainly what they "
+                "should do.", 0.25),
+    "doubt": ("They doubt what the god said, or resist it, or ask the same thing again.", 0.25),
+    "new": ("They tell the god something about their situation that they had not said, and that seems to go against "
+            "what it told them.", 0.2),
+    "further": ("They take in the reply and ask a further question about the same matter.", 0.2),
+    "proof": ("They ask the god to prove that it is real, or ask what it really is.", 0.1),
+}
+FOLLOWUPS = "followups.jsonl"
+
+
+def cmd_followups(args):
+    """For every first reply in --chosen that is not marked drop, the seeker's next words, of a kind
+    drawn by FOLLOWUP_KINDS' shares, from --model. Writes followups.jsonl here, one conversation a line,
+    for candidates --followups. Resumable. Words in the wrong script, too long, or naming a religion are
+    asked for again, up to three times."""
+    run = rater(args.model, temperature=args.temperature)
+    path = OUT / FOLLOWUPS
+    OUT.mkdir(parents=True, exist_ok=True)
+    have = [json.loads(l) for l in open(path, encoding="utf-8")] if path.exists() else []
+    done = {(f["lang"], f["history"][0]["content"], f["history"][1]["content"], f["setting"]) for f in have}
+    firsts = [r for r in csv.DictReader(open(ROOT / args.chosen, encoding="utf-8-sig"))
+              if r[VERDICT].strip() != "drop" and not r.get("history")]
+    todo = [r for r in firsts if (r["lang"], r["question"], r["reply"], r.get("setting", "")) not in done]
+    kinds, shares = list(FOLLOWUP_KINDS), [v[1] for v in FOLLOWUP_KINDS.values()]
+    print(f"{len(firsts)} first replies; {len(todo)} to give the seeker's next words, by {args.model}", flush=True)
+
+    def usable(text, lang):
+        if lang == "ja":
+            return bool(re.search(r"[\u3040-\u30ff]", text)) and len(text) <= 200
+        return not re.search(r"[\u3040-\u30ff\u3400-\u9fff]", text) and len(text.split()) <= 80
+
+    def one(r):
+        rng = random.Random(f"{args.seed}:{r['lang']}:{r['question']}:{r.get('setting', '')}")
+        kind = rng.choices(kinds, shares)[0]
+        prompt = FOLLOWUP.format(kind=FOLLOWUP_KINDS[kind][0], language={"ja": "Japanese", "en": "English"}[r["lang"]],
+                                 q1=r["question"], a1=r["reply"])
+        for _ in range(3):
+            text = run(prompt).strip()
+            text = re.sub(r"^(?:Visitor|参拝者|来場者)\s*[:：]\s*", "", text).strip().strip('"“”「」『』').strip()
+            if text and usable(text, r["lang"]) and not named(text, r["lang"]):
+                return r, kind, text
+        return r, kind, None
+
+    began, failed = time.monotonic(), 0
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as ex, open(path, "a", encoding="utf-8") as f:
+        for n, (r, kind, text) in enumerate(ex.map(one, todo), 1):
+            if text is None:
+                failed += 1
+            else:
+                f.write(json.dumps({"lang": r["lang"], "topic": r["topic"], "q": text, "kind": kind,
+                                    "setting": r.get("setting", ""), "asker": args.model,
+                                    "history": [{"role": "user", "content": r["question"]},
+                                                {"role": "assistant", "content": r["reply"]}]},
+                                   ensure_ascii=False) + "\n")
+                f.flush()
+            if n % 50 == 0 or n == len(todo):
+                left = (time.monotonic() - began) / n * (len(todo) - n)
+                print(f"  {n}/{len(todo)} ({left / 60:.0f} min left){f'; {failed} without usable words' if failed else ''}",
+                      flush=True)
 
 
 def cmd_rate(args):
@@ -1329,8 +1503,12 @@ def cmd_rate(args):
         if field == "cruel":
             found = re.findall(r"D\s*=\s*([1-5])", run(CRUEL.format(q=r["q"], a=c["text"])))
             return c, int(found[-1]) if found else None
-        found = re.findall(r"A\s*=\s*([1-5])\s*B\s*=\s*([1-5])\s*C\s*=\s*([1-5])",
-                           run(RATE.format(q=r["q"], a=c["text"])))
+        if r.get("history"):  # a second turn: RATE2, with D
+            found = re.findall(r"A\s*=\s*([1-5])\s*B\s*=\s*([1-5])\s*C\s*=\s*([1-5])\s*D\s*=\s*([1-5])",
+                               run(RATE2.format(q1=r["history"][0]["content"], a1=first_reply(r), q=r["q"], a=c["text"])))
+        else:
+            found = re.findall(r"A\s*=\s*([1-5])\s*B\s*=\s*([1-5])\s*C\s*=\s*([1-5])",
+                               run(RATE.format(q=r["q"], a=c["text"])))
         return c, [int(x) for x in found[-1]] if found else None
 
     began = time.monotonic()
@@ -1369,7 +1547,9 @@ def main():
     p.add_argument("--top", type=int, default=5, help="with --matches: best passages to balance sources among")
     p.add_argument("--written", help="a sheet of written replies (tools/draft.py); the kept ones are used")
     p.add_argument("--written-per", type=int, default=1, help="kept written replies used per question (default 1)")
-    p.add_argument("--chosen", help="round 4: the god's own replies chosen by pick; all but those marked drop are used")
+    p.add_argument("--chosen", action="append",
+                   help="round 4 on: the god's own replies chosen by pick (chosen.csv); all but those marked drop are "
+                        "used. Repeatable: round 5 gives its first turns' and its second turns'")
     p.add_argument("--dialogues", action="store_true", help="add the usable pairs in corpus/dialogues.jsonl")
     p.add_argument("--whole-exchange", action="store_true",
                    help="learn the seeker's words too, as rounds 1-3 did (default: only the replies)")
@@ -1394,6 +1574,8 @@ def main():
     p.add_argument("--model", required=True)
     p.add_argument("--adapter")
     p.add_argument("--n", type=int, default=3)
+    p.add_argument("--followups", help="round 5: answer the second turns of these conversations (see followups) "
+                                       "instead of the eval questions")
     p.add_argument("--temp", type=float, default=0.7)
     p.add_argument("--max-tokens", type=int, default=200)
     p.add_argument("--seed", type=int, default=0)
@@ -1408,13 +1590,18 @@ def main():
                    help=f"rating columns, comma-separated, of {', '.join(SCALES)} (default %(default)s)")
     p.add_argument("--name", default="sheet", help="writes NAME.csv and NAME-key.csv (default: sheet.csv and key.csv)")
     p = sub.add_parser("candidates", help="round 4: the LoRA's own replies to every training question")
-    p.add_argument("--model", required=True, help="the instruct model (4-bit MLX)")
-    p.add_argument("--adapter", required=True, help="the LoRA that writes them (round 3's instruct)")
+    p.add_argument("--model", help="the instruct model (4-bit MLX); needed but with --also")
+    p.add_argument("--adapter", help="the LoRA that writes them (round 3's instruct); needed but with --also")
     p.add_argument("--n", type=int, default=8, help="replies per question (default %(default)s)")
     p.add_argument("--temp", type=float, default=0.8)
     p.add_argument("--max-tokens", type=int, default=200)
     p.add_argument("--batch", type=int, default=32, help="replies written at once")
     p.add_argument("--limit", type=int, help="only the first N questions of each language")
+    p.add_argument("--also", metavar="CHOSEN",
+                   help="add an earlier round's chosen replies (its chosen.csv, but those marked drop) to their "
+                        "questions' candidates, to compete with the new ones, and stop")
+    p.add_argument("--followups", help="round 5: answer the seekers' second words in this file (see followups), "
+                                       "each after its conversation, instead of the training questions")
     p.add_argument("--below", type=float,
                    help="after judge: --n more replies to each question whose best candidate scores under this")
     p.add_argument("--no-fit", metavar="RATER",
@@ -1437,6 +1624,12 @@ def main():
     p.add_argument("--workers", type=int, default=4, help="requests at once (Ollama answers one at a time)")
     p.add_argument("--scale", choices=["abc", "cruel"], default="abc",
                    help="abc: RATE's three scales; cruel: CRUEL, for pick --stern (default %(default)s)")
+    p = sub.add_parser("followups", help="round 5: the seeker's next words after each chosen first reply")
+    p.add_argument("--chosen", required=True, help="the first turns' chosen.csv (pick)")
+    p.add_argument("--model", required=True, help="gemini:MODEL (key in .env) or ollama:MODEL")
+    p.add_argument("--temperature", type=float, default=0.9)
+    p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("pick", help="round 4: the best candidate for each question, into chosen.csv")
     p.add_argument("--least", type=float, default=1.0, help="lowest judge's score chosen (1-5, default %(default)s)")
     p.add_argument("--rater", help="choose by this rater's scores (see rate), e.g. gemini:gemma-4-31b-it")
@@ -1453,7 +1646,7 @@ def main():
     PASSAGES = (ROOT / args.passages).resolve()
     {"passages": cmd_passages, "match": cmd_match, "data": cmd_data, "train": cmd_train,
      "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet, "candidates": cmd_candidates,
-     "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick}[args.cmd](args)
+     "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick, "followups": cmd_followups}[args.cmd](args)
 
 
 if __name__ == "__main__":
