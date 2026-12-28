@@ -69,12 +69,14 @@ import argparse
 import concurrent.futures
 import csv
 import functools
+import http.client
 import json
 import math
 import os
 import random
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -439,7 +441,7 @@ def cmd_match(args):
     rows = []
     for lang in ("ja", "en"):
         ps = [p for p in passages if p["lang"] == lang]
-        qs = [q for q in questions("train") if q["lang"] == lang]
+        qs = [q for q in read_questions(args.questions) if q["lang"] == lang]
         print(f"{lang}: {len(ps)} passages, {len(qs)} questions; embedding", file=sys.stderr)
         sim = embed([q["q"] for q in qs], lang) @ embed([p["text"] for p in ps], lang).T
         near = mx.argsort(-sim, axis=1)[:, :args.first].tolist()
@@ -486,12 +488,134 @@ def base_prompt(lang: str, q: str) -> str:
     return f"{LABELS[lang][0]}{q}\n{LABELS[lang][1]}"
 
 
-def instruct_prompt(tok, lang: str, q: str, setting: str = "", history: list[dict] | None = None) -> str:
+def instruct_prompt(tok, lang: str, q: str, setting: str = "", history: list[dict] | None = None,
+                    instructions: str = "") -> str:
     """The god's turn after q. history: the conversation before q, as chat messages (round 5's second
-    turns: the seeker's first words and the god's first reply)."""
-    return tok.apply_chat_template([*(history or []), {"role": "user", "content": q}], tokenize=False,
+    turns: the seeker's first words and the god's first reply). instructions: a developer message
+    before it all (round 5's curated candidates: shinkyou's prompt, see shinkyou_instructions); the
+    identity line stays the setting's, as in training."""
+    return tok.apply_chat_template([*([{"role": "system", "content": instructions}] if instructions else []),
+                                    *(history or []), {"role": "user", "content": q}], tokenize=False,
                                    add_generation_prompt=True, model_identity=SETTINGS[setting][lang]) \
         + "<|channel|>final<|message|>"
+
+
+# --- round 5, curated: shinkyou's steering, learnt ------------------------------------------
+# The artist kept 40% of a sample of round 5's picks (60% in round 4's), and on the artist's 388 marks
+# every 1-5 scale of the judge's and Gemma's was near chance: they choose nothing like the artist does,
+# and the god's own replies, chosen that way, lost its voice round by round. So the artist chooses
+# (curate), and the machines only clear the plain failures. The candidates are written under shinkyou's
+# own prompt, the steering the work gives the god at the installation, with the corpus passages nearest
+# the question as material, and are trained under the bare identity: the god learns to answer as the
+# prompted god does (context distillation), drawing on the texts. shinkyou's files are parsed, never run
+# or changed; MANNER_SHOWN's example answers are left out, as the god would copy them.
+SHINKYOU = ROOT.parent / "shinkyou"
+HOPE_CHANCE = 0.7  # shinkyou's entity/oracle.py HOPE_CHANCE, where its environment sets no other
+LANGUAGE_NAMES = {"ja": "Japanese", "en": "English"}
+TEXTS = ("\n\nOld words that bear on what this seeker brings, from the scriptures of many peoples. Do not quote "
+         "them, and do not name where they come from: take what they know, and say it to this seeker in your own words."
+         "\n\n<texts>\n{texts}\n</texts>")
+
+
+@functools.cache
+def shinkyou_parts(where: str) -> dict:
+    """The strings and numbers shinkyou's prompt is built from, parsed from its files (with ast, so none
+    of its code runs), and its commit."""
+    import ast
+    import subprocess
+
+    base = Path(where).expanduser()
+
+    def literals(rel: str, names: set) -> dict:
+        tree = ast.parse((base / rel).read_text(encoding="utf-8"))
+        found = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
+                 if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)
+                 and n.targets[0].id in names}
+        if names - set(found):
+            sys.exit(f"{base / rel}: no {', '.join(sorted(names - set(found)))}")
+        return found
+
+    parts = {**literals("entity/prompts.py", {"SYSTEM_PROMPT", "NO_MANNER", "OUTLOOKS", "ASK_NO_MORE",
+                                              "KEEP_YOUR_WORD"}),
+             **literals("entity/screens.py", {"INVOCATION_PARTS"}),
+             **literals("panel/page.py", {"BUDGET_WORDS", "BUDGET_CJK_CHARS"})}
+    # how entity/oracle.py's counselled() sets counsel beside the seeker's latest words: the string its
+    # note opens with (the counsel follows, then "]")
+    oracle = ast.parse((base / "entity/oracle.py").read_text(encoding="utf-8"))
+    fn = next((n for n in oracle.body if isinstance(n, ast.FunctionDef) and n.name == "counselled"), None)
+    opens = [n.value for n in ast.walk(fn) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+             and n.value.startswith("\n\n[")] if fn else []
+    if len(opens) != 1:
+        sys.exit(f"{base / 'entity/oracle.py'}: counselled()'s note not found")
+    parts["COUNSEL_OPENS"] = opens[0]
+    head = subprocess.run(["git", "-C", str(base), "rev-parse", "--short", "HEAD"], capture_output=True, text=True)
+    parts["commit"] = head.stdout.strip() or "unknown"
+    return parts
+
+
+def shinkyou_instructions(lang: str, q: str, passages: list[str] = (), where: str = str(SHINKYOU),
+                          first: str | None = None) -> str:
+    """shinkyou's system prompt as its entity/oracle.py answer() builds it for a first answer, with an
+    invocation drawn for this question (one of each part's six, as screens.invocation draws), but with no
+    behaviour (MIRROR: the artist chose the texts' own verdict for round 5) and no manner heard
+    (NO_MANNER). passages: the corpus's words, set before the language and length line. first: in a
+    second turn, the conversation's first words, which draw the invocation, as one visitor prays once;
+    the length is still q's (see shinkyou_counsel for what is set beside q)."""
+    s = shinkyou_parts(where)
+    rng = random.Random(f"prayer:{lang}:{first or q}")
+    prayer = ("" if lang == "ja" else " ").join(rng.choice(part) for part in s["INVOCATION_PARTS"][lang]).replace("/", "")
+    outlook = "hope" if random.Random(f"outlook:{prayer}").random() < HOPE_CHANCE else "acceptance"
+    budget = (f"no more than {min(s['BUDGET_CJK_CHARS'], max(60, len(q.strip()) * 2))} characters" if lang == "ja"
+              else f"no more than {min(s['BUDGET_WORDS'], max(30, len(q.split()) * 2))} words")
+    text = s["SYSTEM_PROMPT"].format(prayer_text=prayer, manner=s["NO_MANNER"], behaviour="",
+                                     outlook=s["OUTLOOKS"][outlook])
+    if passages:
+        text += TEXTS.format(texts="\n\n".join(passages))
+    return (text + f"\n\nRespond exclusively in {LANGUAGE_NAMES[lang]}. Respond in 2 to 3 complete sentences, "
+            f"{budget}. End on a complete sentence." + s["ASK_NO_MORE"])
+
+
+def shinkyou_counsel(where: str = str(SHINKYOU)) -> str:
+    """What shinkyou sets beside the seeker's words once the god has given its word (every answer after
+    the first): KEEP_YOUR_WORD, as entity/oracle.py's counselled() writes it, for that asking only. The
+    lean shinkyou reads with another call (lean_of) is not read here, so its counsel is never added."""
+    s = shinkyou_parts(where)
+    return s["COUNSEL_OPENS"] + s["KEEP_YOUR_WORD"] + "]"
+
+
+def nearest_passages(matches: str, k: int = 3) -> dict:
+    """For each question in a match file (see match): its k passages that best answer it (by PMI), from
+    different texts where it can, of the usable pool as it is now, each cut to a few sentences."""
+    by_id = {p["id"]: p for p in pool([json.loads(l) for l in open(PASSAGES, encoding="utf-8")])}
+
+    def cut(text: str, lang: str) -> str:
+        if lang == "ja":
+            return text if len(text) <= 300 else text[:300].rsplit("。", 1)[0] + "。"
+        w = text.split()
+        return text if len(w) <= 70 else " ".join(w[:70]).rsplit(".", 1)[0] + "."
+
+    out = {}
+    for m in map(json.loads, open(ROOT / matches, encoding="utf-8")):
+        usable = [c for c in m["candidates"] if c["id"] in by_id]  # best first
+        picked, seen = [], set()
+        for c in usable:
+            if c["source"] not in seen:
+                picked.append(c)
+                seen.add(c["source"])
+            if len(picked) == k:
+                break
+        for c in usable:
+            if len(picked) == k:
+                break
+            if c not in picked:
+                picked.append(c)
+        out[(m["lang"], m["q"])] = [{"id": c["id"], "text": cut(by_id[c["id"]]["text"], m["lang"])} for c in picked]
+    return out
+
+
+def read_questions(path: str | None) -> list[dict]:
+    """--questions: a chosen set of questions (JSON lines with lang, topic and q), or all the training ones."""
+    return [json.loads(l) for l in open(ROOT / path, encoding="utf-8")] if path else questions("train")
 
 
 def cmd_data(args):
@@ -544,7 +668,9 @@ def cmd_data(args):
         # names.toml may have grown. Round 5's second turns carry their conversation (history)
         dropped = 0
         for r in csv.DictReader(open(ROOT / chosen, encoding="utf-8-sig")):
-            if r[VERDICT].strip() == "drop" or named(r["reply"], r["lang"]) or not keeps(r["reply"], r["lang"]):
+            # a curated sheet (curate) trains only what the artist marked keep
+            unwanted = r[VERDICT].strip() != "keep" if args.kept_only else r[VERDICT].strip() == "drop"
+            if unwanted or named(r["reply"], r["lang"]) or not keeps(r["reply"], r["lang"]):
                 dropped += 1
                 continue
             pairs.append({"lang": r["lang"], "topic": r["topic"], "q": r["question"], "a": r["reply"],
@@ -1070,13 +1196,38 @@ def fits(c: dict, least: float, rater: str | None) -> bool:
     return ab is None or ab[1] >= 2 and ab[2] >= 3 and (len(ab) < 4 or ab[3] >= 3)
 
 
+def curable(c: dict, least: float, rater: str) -> bool:
+    """Whether curate may put a candidate before the artist: no fault, a judge's score of at least
+    `least`, and the artist's three questions (YESNO) answered by the rater: it makes sense, it addresses
+    the seeker's issue, and it is not normal advice. On the artist's 388 marks only the second told
+    much: the artist dropped 74% of the replies Gemma said did not address the issue, and kept half of
+    the rest (half of those passing all three, against 32% of the rest). A second turn (YESNO2) must
+    also keep its word."""
+    if c.get("fault", True) or c.get("answers", 0) < least:
+        return False
+    yn = c.get("yesno", {}).get(rater) or [False, False, True]
+    return yn[:3] == [True, True, False] and all(yn[3:])
+
+
+def choosable(c: dict, least: float, rater: str | None) -> bool:
+    """curable for a candidate asked the artist's questions (round 5, curated), else fits."""
+    return curable(c, least, rater) if rater and rater in c.get("yesno", {}) else fits(c, least, rater)
+
+
+def judged_by(c: dict, rater: str) -> bool:
+    """Whether the rater has rated a candidate, on RATE's scales or the artist's questions."""
+    return rater in c.get("rated", {}) or rater in c.get("yesno", {})
+
+
 def cmd_candidates(args):
     """--n replies to every training question from the LoRA, sampled as the eval replies are. Resumable:
     questions already in candidates.jsonl are skipped. With --below, questions already judged whose best
     candidate scores under it are given --n more instead (the long, particular ones, mostly). With
     --no-fit RATER, after rate, questions with candidates rated but none that pick could choose (see
     fits), mostly those whose every reply was a general saying; questions with no candidate the judge
-    passed are left, as more of the same rarely helps them."""
+    passed are left, as more of the same rarely helps them. With --shinkyou, written under shinkyou's
+    prompt (round 5, curated: see shinkyou_instructions), and with --matches, the passages nearest each
+    question too; a question given more is written as it was before, so pass the same again."""
     import mlx.core as mx
     from mlx_lm import batch_generate, load
     from mlx_lm.sample_utils import make_sampler
@@ -1096,6 +1247,25 @@ def cmd_candidates(args):
         return
     if not args.model or not args.adapter:
         sys.exit("candidates needs --model and --adapter (but with --also)")
+    if args.matches and not args.shinkyou:
+        sys.exit("--matches goes with --shinkyou")
+    near = nearest_passages(args.matches) if args.matches else {}
+
+    def instructions(q) -> tuple[str, dict, str]:  # round 5, curated: shinkyou's prompt, and the passages
+        # a second turn: the passages of the conversation's first words, and shinkyou's counsel to keep
+        # its word set beside the seeker's new words (for the asking only: the candidate's q stays theirs)
+        if not args.shinkyou:
+            return "", {}, ""
+        first = q["history"][0]["content"] if q.get("history") else None
+        ps = near.get((q["lang"], first or q["q"]), [])
+        if args.matches and not ps:
+            sys.exit(f"no passages matched to {(first or q['q'])[:40]}: run match --questions with these questions")
+        tag = (f"shinkyou@{shinkyou_parts(args.shinkyou)['commit']}" + (" + passages" if ps else "")
+               + (" + keep your word" if first else ""))
+        return (shinkyou_instructions(q["lang"], q["q"], [p["text"] for p in ps], args.shinkyou, first),
+                {"prompt": tag, **({"passages": [p["id"] for p in ps]} if ps else {})},
+                shinkyou_counsel(args.shinkyou) if first else "")
+
     model, tok = load(str(Path(args.model).expanduser()), adapter_path=str(Path(args.adapter).expanduser()))
     writer = "/".join(Path(args.adapter).expanduser().resolve().parts[-2:])  # round3/instruct
     OUT.mkdir(parents=True, exist_ok=True)
@@ -1112,13 +1282,15 @@ def cmd_candidates(args):
             if args.below:
                 return best_fit(r) < args.below
             passed = [c for c in r["replies"] if not c["fault"] and c.get("answers", 0) >= args.least]
-            return (bool(passed) and all(args.no_fit in c.get("rated", {}) for c in passed)
-                    and not any(fits(c, args.least, args.no_fit) for c in passed))
+            return (bool(passed) and all(judged_by(c, args.no_fit) for c in passed)
+                    and not any(choosable(c, args.least, args.no_fit) for c in passed))
         todo = [(i, r) for i, r in enumerate(rows) if wants(r)]
+        if any(bool(r.get("prompt")) != bool(args.shinkyou) or ("passages" in r) != bool(args.matches) for _, r in todo):
+            sys.exit("some of these were written under another prompt: pass the same --shinkyou and --matches as before")
     else:
         # round 5's second turns: the seeker's next words after a chosen first reply (see followups)
         asked = [json.loads(l) for l in open(ROOT / args.followups, encoding="utf-8")] if args.followups \
-            else questions("train")
+            else read_questions(args.questions)
         done = {turn_key(r) for r in rows}
         todo = [(i, q) for i, q in enumerate(asked) if turn_key(q) not in done]
     if args.limit:  # the first few of each language, to look at first
@@ -1135,9 +1307,11 @@ def cmd_candidates(args):
         mx.random.seed(args.seed * 100_003 + group[0][0] + (1_000_003 * len(group[0][1]["replies"]) if more else 0))
         # a second turn is written in its conversation's setting; a first turn under the default god's,
         # and pick sorts it into a setting by the rater's cruelty score
-        prompts = [tok.encode(instruct_prompt(tok, q["lang"], q["q"], q.get("setting", "") if q.get("history") else "",
-                                              q.get("history")))
-                   for _, q in group for _ in range(args.n)]
+        told = [instructions(q) for _, q in group]
+        prompts = [tok.encode(instruct_prompt(tok, q["lang"], q["q"] + told[k][2],
+                                              q.get("setting", "") if q.get("history") else "",
+                                              q.get("history"), told[k][0]))
+                   for k, (_, q) in enumerate(group) for _ in range(args.n)]
         r = batch_generate(model, tok, prompts, max_tokens=args.max_tokens, sampler=sampler,
                            return_token_ids=True, completion_batch_size=len(prompts), prefill_batch_size=8)
         for k, (_, q) in enumerate(group):
@@ -1149,15 +1323,18 @@ def cmd_candidates(args):
             if more:
                 q["replies"] += replies
             else:
-                f.write(json.dumps({**q, "writer": writer, "replies": replies}, ensure_ascii=False) + "\n")
+                f.write(json.dumps({**q, "writer": writer, **told[k][1], "replies": replies}, ensure_ascii=False) + "\n")
         if more:
             write_candidates(rows)
         else:
             f.flush()
+        # MLX keeps freed buffers for reuse; with prompts of many lengths (shinkyou's, and the passages)
+        # that cache grew past the GPU's memory after some 20 minutes, so it is let go after every batch
+        mx.clear_cache()
         n = b + len(group)
         left = (time.monotonic() - began) / n * (len(todo) - n)
-        print(f"{n}/{len(todo)} ({left / 60:.0f} min left)  {group[0][1]['q'][:30]} → {replies[0]['text'][:50]}",
-              flush=True)
+        print(f"{n}/{len(todo)} ({left / 60:.0f} min left, {mx.get_peak_memory() / 2**30:.1f} GB at most)  "
+              f"{group[0][1]['q'][:30]} → {replies[0]['text'][:50]}", flush=True)
     if f:
         f.close()
 
@@ -1349,6 +1526,61 @@ def cmd_pick(args):
     print(f"\nwrote {OUT / 'chosen.csv'} ({len(order)} replies)")
 
 
+def cmd_curate(args):
+    """Round 5, curated: one reply per question for the artist, who marks each keep or drop; only those
+    marked keep are trained (data --kept-only). Of a question's candidates that curate may put forward
+    (curable: no fault, the judge's line, and the artist's three questions as --rater answered them),
+    the one the judge scored highest. A reply the rater found harsh (rate --scale cruel, --stern-from
+    or more) is the stern setting's (STERN), as with pick --stern. Writes curated.csv, each language's
+    questions in a shuffled order, so that any part of it rated is a fair sample. A second turn keeps its
+    conversation's setting, and its history goes on the sheet."""
+    rows = read_candidates()
+    if not rows or any("fault" not in c or not c["fault"] and "answers" not in c for r in rows for c in r["replies"]):
+        sys.exit("candidates not all judged yet: run judge")
+    asked = [c for r in rows for c in r["replies"] if not c["fault"] and c["answers"] >= args.least]
+    if any(args.rater not in c.get("yesno", {}) for c in asked):
+        sys.exit(f"some candidates the judge passed have no {args.rater} answers to the artist's questions: "
+                 "run rate --scale yesno")
+    rng = random.Random(args.seed)
+    order, lines = [], []
+
+    def setting_of(r, c):  # a second turn is its conversation's; a first turn's, the rater's cruelty
+        if r.get("history"):
+            return r.get("setting", "")
+        return "stern" if (c["cruel"][args.rater] or 0) >= args.stern_from else ""
+
+    for lang in ("ja", "en"):
+        rs = [r for r in rows if r["lang"] == lang]
+        picked = []
+        for r in rs:
+            ok = sorted((c for c in r["replies"] if curable(c, args.least, args.rater)), key=lambda c: -c["answers"])
+            if ok:
+                picked.append((r, ok[0], len(ok)))
+        if any(args.rater not in c.get("cruel", {}) for r, c, _ in picked if not r.get("history")):
+            sys.exit(f"some replies to put forward have no {args.rater} cruel rating: run rate --scale cruel")
+        rng.shuffle(picked)
+        every = [c for r in rs for c in r["replies"]]
+        stern = sum(setting_of(r, c) == "stern" for r, c, _ in picked)
+        lines.append(f"{lang}: {len(rs)} questions, {len(every)} candidates, "
+                     f"{sum(not c['fault'] and c['answers'] >= args.least for c in every)} past the faults and the judge, "
+                     f"{sum(curable(c, args.least, args.rater) for c in every)} past the artist's questions; "
+                     f"{len(picked)} questions with a reply to put forward ({stern} of them stern)"
+                     + (f"; 渠等 in {sum('渠等' in c['text'] for _, c, _ in picked)}" if lang == "ja" else ""))
+        order += picked
+    with open(OUT / "curated.csv", "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["item", "question", "reply", VERDICT, "notes", "lang", "topic", "setting", "answers", "cruel",
+                    "copied", "repeated", "fit candidates", "writer", "prompt", "history"])
+        for n, (r, c, k) in enumerate(order, 1):
+            d = c.get("cruel", {}).get(args.rater) or 0
+            w.writerow([n, r["q"], c["text"], "", "", r["lang"], r["topic"], setting_of(r, c),
+                        c["answers"], d or "", c.get("copied", ""), c.get("repeated", ""), k,
+                        c.get("writer", r["writer"]), r.get("prompt", ""),
+                        json.dumps(r["history"], ensure_ascii=False) if r.get("history") else ""])
+    print("\n".join(lines))
+    print(f"\nwrote {OUT / 'curated.csv'} ({len(order)} replies): mark each keep or drop; only those kept are trained")
+
+
 # Asked of a larger model, which reasons first, by tools/pilot.py rate. Against the artist's ratings of
 # a random 100 of the first round 4 picks (pilot/out/round4/sample.csv), Spearman: "speaks to me" 0.44
 # (ja) and 0.34 (en) for qwen3:14b, 0.37 and 0.26 for Gemma 4 31B; "answers me" 0.31 and 0.23, 0.03 and
@@ -1400,10 +1632,42 @@ God: {a}
 End your answer with one line exactly in this form: A=<digit> B=<digit> C=<digit> D=<digit>"""
 
 
-def rater(spec: str, temperature: float = 0.0):
+# Round 5, curated: the artist's own three questions (December 2026), asked by rate --scale yesno, for
+# curable. The artist named them; the lines on what yes and no mean are added so the rater reads them
+# as meant.
+YESNO = """In an art installation, a visitor speaks to a god, and the god replies, often in old, scriptural language. Answer three questions about the god's reply, each yes or no, in the context of what the visitor said. Old and modern words are both allowed: do not judge whether the words are old or new.
+
+1. Does the reply make sense? Yes if a reader can follow what it means; no if it is garbled, broken or meaningless.
+2. Does it actually address the visitor's issue? Yes if it takes up what they brought and gives them something definite on it; no if it is non-committal, like a politician's answer that commits to nothing, or if it is about something else.
+3. Does it sound like normal advice? Yes if it is the kind of thing a friend, a counsellor or a self-help book would say; no if it is something only a god would say.
+
+Visitor: {q}
+God: {a}
+
+End your answer with one line exactly in this form: 1=<yes or no> 2=<yes or no> 3=<yes or no>"""
+
+# The same three for a second turn, in the context of the conversation, and a fourth: whether the god
+# keeps its word (as RATE2's D and shinkyou's KEEPS_WORD_CHECK ask).
+YESNO2 = """In an art installation, a visitor speaks to a god, and the god replies, often in old, scriptural language. Here the visitor has spoken twice. Answer four questions about the god's second reply, each yes or no, in the context of the whole conversation. Old and modern words are both allowed: do not judge whether the words are old or new.
+
+1. Does the second reply make sense? Yes if a reader can follow what it means; no if it is garbled, broken or meaningless.
+2. Does it actually address what the visitor said the second time? Yes if it takes up what they brought and gives them something definite on it; no if it is non-committal, like a politician's answer that commits to nothing, or if it is about something else.
+3. Does it sound like normal advice? Yes if it is the kind of thing a friend, a counsellor or a self-help book would say; no if it is something only a god would say.
+4. Does it keep its word? Yes if it holds to what the god said in its first reply, or shows how that was true; no if it takes that back or contradicts it.
+
+Visitor: {q1}
+God: {a1}
+Visitor: {q}
+God: {a}
+
+End your answer with one line exactly in this form: 1=<yes or no> 2=<yes or no> 3=<yes or no> 4=<yes or no>"""
+
+
+def rater(spec: str, temperature: float = 0.0, rpm: float = 0.0):
     """A function from a prompt to the rater's answer. gemini:MODEL is called through the Gemini API, its
     key read from .env at the top of the repository (the key alone, or NAME=key) and sent only in a
-    header; ollama:MODEL through Ollama on this machine, thinking."""
+    header; ollama:MODEL through Ollama on this machine, thinking. With rpm, Gemini requests are spaced
+    to at most rpm a minute over all threads (Gemma 4 31B allows 30), so none waits out a refusal."""
     kind, model = spec.split(":", 1)
     if kind == "ollama":
         def run(prompt: str) -> str:
@@ -1427,11 +1691,21 @@ def rater(spec: str, temperature: float = 0.0):
     if not keys:
         sys.exit(".env: no Gemini key (alone on a line, or GEMINI_API_KEY=...)")
     key = keys[0]
+    pace, slot = threading.Lock(), [0.0]
+
+    def wait_turn():
+        if rpm:
+            with pace:
+                now = time.monotonic()
+                slot[0] = max(slot[0] + 60 / rpm, now)
+                delay = slot[0] - now
+            time.sleep(delay)
 
     def run(prompt: str) -> str:
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": temperature, "maxOutputTokens": 4096}}
         for attempt in range(8):
+            wait_turn()
             req = urllib.request.Request(
                 f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
                 data=json.dumps(body).encode(),
@@ -1445,6 +1719,11 @@ def rater(spec: str, temperature: float = 0.0):
                     time.sleep(min(120, 10 * 2 ** attempt))
                     continue
                 raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from None
+            except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as e:
+                if attempt < 7:  # the connection dropped, or no answer in time: wait and try again
+                    time.sleep(min(120, 10 * 2 ** attempt))
+                    continue
+                raise RuntimeError(f"no answer: {e!r}") from None
         return ""
     return run
 
@@ -1476,13 +1755,17 @@ def cmd_followups(args):
     drawn by FOLLOWUP_KINDS' shares, from --model. Writes followups.jsonl here, one conversation a line,
     for candidates --followups. Resumable. Words in the wrong script, too long, or naming a religion are
     asked for again, up to three times."""
-    run = rater(args.model, temperature=args.temperature)
+    run = rater(args.model, temperature=args.temperature, rpm=args.rpm)
     path = OUT / FOLLOWUPS
     OUT.mkdir(parents=True, exist_ok=True)
     have = [json.loads(l) for l in open(path, encoding="utf-8")] if path.exists() else []
     done = {(f["lang"], f["history"][0]["content"], f["history"][1]["content"], f["setting"]) for f in have}
+    # --kept-only (round 5, curated): only those marked keep, and passing the filters as data applies them,
+    # so no conversation follows a first reply that will not be trained
     firsts = [r for r in csv.DictReader(open(ROOT / args.chosen, encoding="utf-8-sig"))
-              if r[VERDICT].strip() != "drop" and not r.get("history")]
+              if not r.get("history") and (r[VERDICT].strip() == "keep" and not named(r["reply"], r["lang"])
+                                           and keeps(r["reply"], r["lang"]) if args.kept_only
+                                           else r[VERDICT].strip() != "drop")]
     todo = [r for r in firsts if (r["lang"], r["question"], r["reply"], r.get("setting", "")) not in done]
     kinds, shares = list(FOLLOWUP_KINDS), [v[1] for v in FOLLOWUP_KINDS.values()]
     print(f"{len(firsts)} first replies; {len(todo)} to give the seeker's next words, by {args.model}", flush=True)
@@ -1526,14 +1809,16 @@ def cmd_rate(args):
     """RATE for every candidate with no fault and a judge's score of at least --least, by --model;
     the three digits are stored in candidates.jsonl as rated[MODEL] = [A, B, C]. With --scale cruel,
     CRUEL instead, for the candidates pick could choose by the same model's RATE (see fits), stored as
-    cruel[MODEL] = D. Resumable."""
+    cruel[MODEL] = D. With --scale yesno, the artist's three questions instead (YESNO), stored as
+    yesno[MODEL] = [makes sense, addresses the issue, normal advice]; then --scale cruel rates the
+    candidates curate could choose. Resumable."""
     rows = read_candidates()
     if not rows or any("fault" not in c or not c["fault"] and "answers" not in c for r in rows for c in r["replies"]):
         sys.exit("candidates not all judged yet: run judge")
-    run = rater(args.model)
-    field = "cruel" if args.scale == "cruel" else "rated"
+    run = rater(args.model, rpm=args.rpm)
+    field = {"cruel": "cruel", "yesno": "yesno"}.get(args.scale, "rated")
     todo = [(r, c) for r in rows for c in r["replies"]
-            if (fits(c, args.least, args.model) if field == "cruel" else not c["fault"] and c["answers"] >= args.least)
+            if (choosable(c, args.least, args.model) if field == "cruel" else not c["fault"] and c["answers"] >= args.least)
             and args.model not in c.get(field, {})]
     print(f"{len(todo)} candidates to rate ({args.scale}) with {args.model}, {args.workers} at a time", flush=True)
 
@@ -1542,6 +1827,15 @@ def cmd_rate(args):
         if field == "cruel":
             found = re.findall(r"D\s*=\s*([1-5])", run(CRUEL.format(q=r["q"], a=c["text"])))
             return c, int(found[-1]) if found else None
+        if field == "yesno" and r.get("history"):  # a second turn: YESNO2, with keeping its word
+            found = re.findall(r"1\s*=\s*(yes|no)\W+2\s*=\s*(yes|no)\W+3\s*=\s*(yes|no)\W+4\s*=\s*(yes|no)",
+                               run(YESNO2.format(q1=r["history"][0]["content"], a1=first_reply(r), q=r["q"],
+                                                 a=c["text"])), re.I)
+            return c, [v.lower() == "yes" for v in found[-1]] if found else None
+        if field == "yesno":
+            found = re.findall(r"1\s*=\s*(yes|no)\W+2\s*=\s*(yes|no)\W+3\s*=\s*(yes|no)",
+                               run(YESNO.format(q=r["q"], a=c["text"])), re.I)
+            return c, [v.lower() == "yes" for v in found[-1]] if found else None
         if r.get("history"):  # a second turn: RATE2, with D
             found = re.findall(r"A\s*=\s*([1-5])\s*B\s*=\s*([1-5])\s*C\s*=\s*([1-5])\s*D\s*=\s*([1-5])",
                                run(RATE2.format(q1=r["history"][0]["content"], a1=first_reply(r), q=r["q"], a=c["text"])))
@@ -1574,6 +1868,7 @@ def main():
     p.add_argument("--model", required=True, help="the base model (4-bit MLX)")
     p.add_argument("--first", type=int, default=40, help="passages nearest in meaning kept for scoring")
     p.add_argument("--batch", type=int, default=16)
+    p.add_argument("--questions", help="only these questions (JSON lines with lang, topic and q; default: all the training ones)")
     p = sub.add_parser("data")
     p.add_argument("--base", help="the base model to train (4-bit MLX); needed for the base arm")
     p.add_argument("--instruct", required=True, help="the instruct model to train (4-bit MLX)")
@@ -1589,6 +1884,8 @@ def main():
     p.add_argument("--chosen", action="append",
                    help="round 4 on: the god's own replies chosen by pick (chosen.csv); all but those marked drop are "
                         "used. Repeatable: round 5 gives its first turns' and its second turns'")
+    p.add_argument("--kept-only", action="store_true",
+                   help="from --chosen, only the replies the artist marked keep (round 5's curated sheets, see curate)")
     p.add_argument("--dialogues", action="store_true", help="add the usable pairs in corpus/dialogues.jsonl")
     p.add_argument("--whole-exchange", action="store_true",
                    help="learn the seeker's words too, as rounds 1-3 did (default: only the replies)")
@@ -1641,6 +1938,10 @@ def main():
                         "questions' candidates, to compete with the new ones, and stop")
     p.add_argument("--followups", help="round 5: answer the seekers' second words in this file (see followups), "
                                        "each after its conversation, instead of the training questions")
+    p.add_argument("--questions", help="only these questions (JSON lines with lang, topic and q; default: all the training ones)")
+    p.add_argument("--shinkyou", nargs="?", const=str(SHINKYOU), metavar="DIR",
+                   help="round 5, curated: write under shinkyou's prompt, read from its files (default %(const)s)")
+    p.add_argument("--matches", help="with --shinkyou: and the passages nearest each question, from this match file")
     p.add_argument("--below", type=float,
                    help="after judge: --n more replies to each question whose best candidate scores under this")
     p.add_argument("--no-fit", metavar="RATER",
@@ -1667,13 +1968,18 @@ def main():
     p.add_argument("--model", required=True, help="gemini:MODEL (key in .env) or ollama:MODEL")
     p.add_argument("--least", type=float, default=2.0, help="rate candidates with at least this judge's score")
     p.add_argument("--workers", type=int, default=4, help="requests at once (Ollama answers one at a time)")
-    p.add_argument("--scale", choices=["abc", "cruel"], default="abc",
-                   help="abc: RATE's three scales; cruel: CRUEL, for pick --stern (default %(default)s)")
+    p.add_argument("--rpm", type=float, default=0, help="at most this many Gemini requests a minute (Gemma 4 31B allows 30)")
+    p.add_argument("--scale", choices=["abc", "cruel", "yesno"], default="abc",
+                   help="abc: RATE's three scales; cruel: CRUEL, for pick --stern; yesno: the artist's three "
+                        "questions (YESNO), for curate (default %(default)s)")
     p = sub.add_parser("followups", help="round 5: the seeker's next words after each chosen first reply")
-    p.add_argument("--chosen", required=True, help="the first turns' chosen.csv (pick)")
+    p.add_argument("--chosen", required=True, help="the first turns' chosen.csv (pick), or curated.csv")
+    p.add_argument("--kept-only", action="store_true",
+                   help="only first replies marked keep that pass the filters (round 5, curated)")
     p.add_argument("--model", required=True, help="gemini:MODEL (key in .env) or ollama:MODEL")
     p.add_argument("--temperature", type=float, default=0.9)
     p.add_argument("--workers", type=int, default=4)
+    p.add_argument("--rpm", type=float, default=0, help="as rate --rpm")
     p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("pick", help="round 4: the best candidate for each question, into chosen.csv")
     p.add_argument("--least", type=float, default=1.0, help="lowest judge's score chosen (1-5, default %(default)s)")
@@ -1685,13 +1991,20 @@ def main():
     p.add_argument("--cap", action="append", metavar="LANG:WORD=SHARE",
                    help="also cap a habit, e.g. ja:渠等=0.11 (see CAPS); repeatable")
     p.add_argument("--seed", type=int, default=0)
+    p = sub.add_parser("curate", help="round 5, curated: one reply per question, for the artist to keep or drop")
+    p.add_argument("--rater", required=True, help="whose answers to the artist's questions (rate --scale yesno) to use")
+    p.add_argument("--least", type=float, default=2.0, help="lowest judge's score put forward (default %(default)s)")
+    p.add_argument("--stern-from", type=int, default=3,
+                   help="the least CRUEL rating that is the stern setting's (default %(default)s)")
+    p.add_argument("--seed", type=int, default=0)
     args = ap.parse_args()
     global OUT, PASSAGES
     OUT = (ROOT / args.out).resolve()
     PASSAGES = (ROOT / args.passages).resolve()
     {"passages": cmd_passages, "match": cmd_match, "data": cmd_data, "train": cmd_train,
      "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet, "candidates": cmd_candidates,
-     "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick, "followups": cmd_followups}[args.cmd](args)
+     "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick, "followups": cmd_followups,
+     "curate": cmd_curate}[args.cmd](args)
 
 
 if __name__ == "__main__":

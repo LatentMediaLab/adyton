@@ -102,4 +102,6 @@ terms = [
   "涅槃", "般若", "念佛", "念仏", "南無", "阿耨多羅", "梵行", "梵", "正法",
   # flagged by the artist in the variants sheet (December 2026): 諸佛の説く所の十二緣起
   "十二緣起", "十二縁起", "十二因緣", "十二因縁", "諸佛", "諸仏",
+  # flagged by the artist in round 5's curated sheet (December 2026): 禪 (Zen) and 道の四端 (Mencius's four sprouts)
+  "禪", "禅", "四端",
 ]

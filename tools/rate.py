@@ -8,7 +8,8 @@
 The sheet is a CSV with item, question and reply columns, and one column for each rating, its scale
 in its name: "deity-like (1-5)" is rated 1 to 5, "voice (keep/drop)" is one of the words listed.
 The page shows each question with its replies side by side, in the sheet's order, so a blind sheet
-stays blind (no other column is shown). Every rating is written straight back to the sheet, so you
+stays blind (no other column is shown). A second turn's conversation so far, in a history column (JSON
+chat messages, as pilot.py pick writes it), is shown above its question. Every rating is written straight back to the sheet, so you
 can stop and pick up later. Japanese text is shown with an English translation from
 translations.json next to the sheet; --translate writes missing ones with a local model: an MLX
 instruct model (a path; needs mlx-lm), or ollama:NAME for one served by Ollama.
@@ -16,6 +17,11 @@ instruct model (a path; needs mlx-lm), or ollama:NAME for one served by Ollama.
 Keys: 1-5 rate the highlighted row and move on (for keep/drop, 1 is keep and 2 is drop) · ↑ ↓ change
 row · ← → previous or next question · 0 clears · n writes a note (Esc to leave it) · t shows or
 hides translations · u next unrated
+
+Reading aloud, in the browser's voices on this computer only (none that send the text away): s reads
+the highlighted reply, or stops · q reads the question, after the conversation so far · a reads each
+new question and reply as you come to it, so you can listen and rate · e reads Japanese from its
+English translation · [ ] slower, faster
 
 The server listens on 127.0.0.1 only. Rating needs only the standard library.
 """
@@ -89,6 +95,20 @@ class Sheet:
             self.mtime = os.stat(self.path).st_mtime_ns
 
 
+def history(row: dict) -> list[dict]:
+    """A second turn's conversation before its question: [{"role", "content"}, …], or [] (none, or unreadable)."""
+    try:
+        h = json.loads(row.get("history") or "[]")
+    except json.JSONDecodeError:
+        return []
+    return [m for m in h if isinstance(m, dict) and isinstance(m.get("content"), str)] if isinstance(h, list) else []
+
+
+def texts(row: dict) -> list[str]:
+    """Every text a row shows: its conversation so far, question and reply."""
+    return [*(m["content"] for m in history(row)), row["question"], row["reply"]]
+
+
 def translations_path(sheet: Path) -> Path:
     return sheet.with_name("translations.json")
 
@@ -136,8 +156,7 @@ def translator(model: str):
 def translate(sheet: Sheet, model: str):
     """Write an English translation for every Japanese question and reply that lacks one."""
     done = load_translations(sheet.path)
-    todo = list(dict.fromkeys(t for r in sheet.rows for t in (r["question"], r["reply"])
-                              if JAPANESE.search(t) and t not in done))
+    todo = list(dict.fromkeys(t for r in sheet.rows for t in texts(r) if JAPANESE.search(t) and t not in done))
     if not todo:
         print("every Japanese text already has a translation")
         return
@@ -178,13 +197,14 @@ def serve(sheet: Sheet, port: int, open_browser: bool):
                 trans = load_translations(sheet.path)
                 with sheet.lock:
                     rows = [{"item": r["item"], "question": r["question"], "reply": r["reply"],
+                             "history": history(r),
                              "ratings": {c: (r.get(c) or "").strip() for c in sheet.ratings},
                              "notes": (r.get(sheet.notes) or "") if sheet.notes else None} for r in sheet.rows]
-                texts = {t for r in rows for t in (r["question"], r["reply"])}
+                    shown = {t for r in sheet.rows for t in texts(r)}
                 return self.send_json(200, {"name": str(sheet.path), "ratings": sheet.ratings,
                                             "scales": sheet.scales,
                                             "notes": bool(sheet.notes), "rows": rows,
-                                            "translations": {t: v for t, v in trans.items() if t in texts}})
+                                            "translations": {t: v for t, v in trans.items() if t in shown}})
             self.send_json(404, {"error": "not found"})
 
         def do_POST(self):
@@ -248,7 +268,9 @@ PAGE = r"""<!DOCTYPE html>
   .question { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
   .label { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
   .ja { font-size: 18px; white-space: pre-wrap; }
-  .reply .ja { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 19px; }
+  .reply .ja, .earlier .god .ja { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-size: 19px; }
+  .earlier { border-bottom: 1px dashed var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+  .earlier > div + div { margin-top: 8px; }
   .en { color: var(--soft); white-space: pre-wrap; margin-top: 6px; font-size: 15px; }
   .en::before { content: "EN  "; font-size: 11px; letter-spacing: .08em; }
   .hide-en .en { display: none; }
@@ -293,6 +315,53 @@ const HINTS = {  // what the ends of each scale mean, matched on the column's na
 };
 let D, groups = [], g = 0, cursor = 0, showEn = localStorage.getItem("rate-en") !== "0";
 
+// Reading aloud: the browser's voices that run on this computer (localService), never a network one
+const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
+const canSpeak = "speechSynthesis" in window;
+let voices = [], autoRead = localStorage.getItem("rate-read") === "1", readEn = localStorage.getItem("rate-read-en") === "1",
+    speed = +localStorage.getItem("rate-speed") || 1, spokenScreen = -1, spokenItem = null;
+if (canSpeak) {
+  const load = () => { voices = speechSynthesis.getVoices().filter(v => v.localService); };
+  load(); speechSynthesis.addEventListener("voiceschanged", load);
+}
+function voiceFor(lang) {  // a plain voice of the language: the better-known ones, enhanced or premium first
+  const known = lang === "ja" ? ["Kyoko", "O-ren", "Otoya", "Hattori"] : ["Samantha", "Ava", "Daniel", "Karen", "Moira", "Alex", "Tom"];
+  const score = v => (/premium/i.test(v.name) ? 4 : /enhanced/i.test(v.name) ? 3 : 0) + (known.some(k => v.name.startsWith(k)) ? 2 : 0);
+  return voices.filter(v => v.lang.replace("_", "-").toLowerCase().startsWith(lang)).sort((a, b) => score(b) - score(a))[0] || null;
+}
+let speaking = 0;
+function speak(texts) {  // read texts in turn, a sentence an utterance (long ones can be cut short)
+  if (!canSpeak) return status("this browser cannot read aloud", true);
+  speechSynthesis.cancel();
+  const mine = ++speaking;
+  setTimeout(() => {  // Chromium may drop an utterance queued straight after cancel
+    if (mine !== speaking) return;  // something newer was asked for meanwhile
+    for (const text of texts) {
+      let say = text, lang = JA.test(text) ? "ja" : "en";
+      if (lang === "ja" && readEn && D.translations[text]) { say = D.translations[text].en; lang = "en"; }
+      const voice = voiceFor(lang);
+      if (!voice) {
+        status(`no ${lang === "ja" ? "Japanese" : "English"} voice in this browser (Brave's Shields can hide them: try Safari)`, true);
+        continue;
+      }
+      for (const s of say.match(/[^。！？!?.\n]+[。！？!?.」』"”]*/g) || []) {
+        if (!s.trim()) continue;
+        const u = new SpeechSynthesisUtterance(s.trim());
+        u.voice = voice; u.lang = voice.lang; u.rate = speed;
+        speechSynthesis.speak(u);
+      }
+    }
+  }, 60);
+}
+const questionTexts = gr => [...gr[0].history.map(m => m.content), gr[0].question];
+function readAloud() {  // with auto-read on: a new screen's question, then each reply as it is highlighted
+  if (!autoRead || !canSpeak || (navigator.userActivation && !navigator.userActivation.hasBeenActive)) return;
+  const r = slots()[cursor][0];
+  if (spokenScreen === g && spokenItem === r.item) return;
+  speak(spokenScreen === g ? [r.reply] : [...questionTexts(groups[g]), r.reply]);
+  spokenScreen = g; spokenItem = r.item;
+}
+
 const $ = (tag, attrs = {}, ...kids) => {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) k === "class" ? el.className = v : el.setAttribute(k, v);
@@ -335,7 +404,18 @@ function render() {
   document.getElementById("bar").style.width = (100 * rated / D.rows.length) + "%";
   document.getElementById("count").textContent = `${rated} / ${D.rows.length} rated · question ${g + 1} of ${groups.length}`;
   const gr = groups[g], active = slots()[cursor];
-  main.append($("div", { class: "question" }, $("div", { class: "label" }, "Question"), textBlock(gr[0].question)));
+  const question = $("div", { class: "question" });
+  if (gr[0].history.length) {  // a second turn: the conversation so far, then what the seeker says next
+    const earlier = $("div", { class: "earlier" }, $("div", { class: "label" }, "Earlier in the conversation"));
+    for (const m of gr[0].history) {
+      const god = m.role === "assistant";
+      earlier.append($("div", { class: god ? "god" : "seeker" },
+                       $("div", { class: "label" }, god ? "The god" : "The seeker"), textBlock(m.content)));
+    }
+    question.append(earlier, $("div", { class: "label" }, "Then the seeker says"));
+  } else question.append($("div", { class: "label" }, "Question"));
+  question.append(textBlock(gr[0].question));
+  main.append(question);
   const replies = $("div", { class: "replies" });
   gr.forEach((r, i) => {
     const card = $("div", { class: "reply" + (rowDone(r) ? " rated" : "") },
@@ -374,6 +454,11 @@ function render() {
   main.append($("div", { class: "keys" }, $("span", {}, $("kbd", {}, "1"), "–", $("kbd", {}, String(most)), " rate and move on"), hint(["↑", "↓"], "row"),
     hint(["←", "→"], "question"), hint(["0"], "clear"), hint(["n"], "note"),
     hint(["t"], "translation " + (showEn ? "on" : "off")), hint(["u"], "next unrated")));
+  if (canSpeak)
+    main.append($("div", { class: "keys" }, hint(["s"], "read the reply, or stop"), hint(["q"], "read the question"),
+      hint(["a"], "read as I go " + (autoRead ? "on" : "off")), hint(["e"], "read Japanese in English " + (readEn ? "on" : "off")),
+      hint(["[", "]"], `speed ${speed.toFixed(1)}×`)));
+  readAloud();
 }
 
 function go(i) {
@@ -412,6 +497,18 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowLeft") go(g - 1);
   else if (e.key === "u") nextUnrated();
   else if (e.key === "t") { showEn = !showEn; localStorage.setItem("rate-en", showEn ? "1" : "0"); render(); }
+  else if (e.key === "s" && canSpeak) {
+    if (speechSynthesis.speaking) { speaking++; speechSynthesis.cancel(); } else speak([slots()[cursor][0].reply]);
+  } else if (e.key === "q" && canSpeak) speak(questionTexts(groups[g]));
+  else if (e.key === "a" && canSpeak) {
+    autoRead = !autoRead; localStorage.setItem("rate-read", autoRead ? "1" : "0");
+    if (autoRead) spokenScreen = -1; else { speaking++; speechSynthesis.cancel(); }
+    render();
+  } else if (e.key === "e" && canSpeak) { readEn = !readEn; localStorage.setItem("rate-read-en", readEn ? "1" : "0"); render(); }
+  else if ((e.key === "[" || e.key === "]") && canSpeak) {
+    speed = Math.round(Math.min(2, Math.max(0.5, speed + (e.key === "]" ? 0.1 : -0.1))) * 10) / 10;
+    localStorage.setItem("rate-speed", String(speed)); render();
+  }
   else if (e.key === "n" && D.notes) {
     const ta = document.querySelector(`textarea[data-item="${slots()[cursor][0].item}"]`);
     if (ta) { ta.focus(); e.preventDefault(); }
@@ -423,9 +520,11 @@ fetch("/data").then(r => r.json()).then(data => {
   D = data;
   const file = document.getElementById("file");
   file.textContent = D.name.split("/").slice(-3).join("/"); file.title = D.name;
-  for (const r of D.rows) {  // consecutive replies to the same question form one screen
+  // consecutive replies to the same question, after the same conversation, form one screen
+  const same = (a, b) => a.question === b.question && JSON.stringify(a.history) === JSON.stringify(b.history);
+  for (const r of D.rows) {
     const last = groups[groups.length - 1];
-    if (last && last[0].question === r.question) last.push(r); else groups.push([r]);
+    if (last && same(last[0], r)) last.push(r); else groups.push([r]);
   }
   const first = groups.findIndex(gr => !groupDone(gr));
   go(first < 0 ? 0 : first);
