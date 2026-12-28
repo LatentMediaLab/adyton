@@ -161,11 +161,20 @@ def translate(sheet: Sheet, model: str):
         print("every Japanese text already has a translation")
         return
     run, name = translator(model)
+    failed = 0
     for i, text in enumerate(todo, 1):
-        done[text] = {"en": run(text), "by": f"{name} (machine)"}
+        try:  # one text the model cannot take (Ollama has refused a long loop) is left untranslated
+            en = run(text)
+        except Exception as e:
+            failed += 1
+            print(f"{i}/{len(todo)}  {text[:30]} → not translated: {type(e).__name__}: {e}", flush=True)
+            continue
+        done[text] = {"en": en, "by": f"{name} (machine)"}
         translations_path(sheet.path).write_text(json.dumps(done, ensure_ascii=False, indent=1) + "\n",
                                                  encoding="utf-8")
         print(f"{i}/{len(todo)}  {text[:30]} → {done[text]['en'][:60]}", flush=True)
+    if failed:
+        print(f"{failed} left untranslated: run again to retry them")
 
 
 def serve(sheet: Sheet, port: int, open_browser: bool):
@@ -312,6 +321,10 @@ const HINTS = {  // what the ends of each scale mean, matched on the column's na
   "voice": ["a god speaking as I, or to the seeker, or no one in particular",
             "God in the third person, a prayer to a god, or someone on their own devotion"],
   "train": ["the god answers me, in its own voice", "anything wrong (say what in a note)"],
+  // the artist's three questions (round 5), as YESNO in tools/pilot.py defines them
+  "makes sense": ["I can follow what it means", "garbled, broken or meaningless"],
+  "issue": ["it takes up what I brought and says something definite", "non-committal, or about something else"],
+  "normal advice": ["what a friend, a counsellor or a self-help book would say", "something only a god would say"],
 };
 let D, groups = [], g = 0, cursor = 0, showEn = localStorage.getItem("rate-en") !== "0";
 

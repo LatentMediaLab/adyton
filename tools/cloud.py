@@ -25,6 +25,16 @@ are shuffled once here, so the job trains in file order. --liturgy N takes only 
 launch --init RUN starts from RUN's adapter (its last full job's) instead of a new LoRA: a second stage.
 That adapter is mounted in the job straight from the bucket, read-only at /init.
 
+Round 6, KTO on the artist's keep and drop marks (pilot.py kto writes them), from round 5's adapter:
+
+    python tools/cloud.py --run round6-kto build --kto pilot/out/round6/data-kto
+    python tools/cloud.py --run round6-kto launch --init round5 [--lr 1e-5] [--beta 0.1]
+
+build --kto: the marked replies instead of the mix, shuffled, in batches of --batch; each record also
+paired with the batch's previous reply (the last one's for the first), for KTO's estimate of how far
+the model has moved (see train_cloud.py). valid.npz is the mix's validation pieces, as before;
+heldout.npz, the marked replies kept back.
+
 launch, status and fetch need a Hugging Face token with write access and permission to run Jobs. It goes
 in .env at the top of the repository (git-ignored), as a line HF_TOKEN=... (or HUGGINGFACE_API_KEY=...).
 This script reads it and sends it only to the Hub. The script and data go to a private bucket,
@@ -125,6 +135,8 @@ def cmd_build(args):
         return found
 
     mix = ROOT / args.mix
+    if args.kto:
+        return build_kto(args, tokenized, mix, tok_path, eos_name, eos)
     liturgy = [json.loads(l) for l in open(mix / "train.jsonl", encoding="utf-8")]
     if args.liturgy is not None:
         liturgy = [liturgy[i] for i in sorted(np.random.default_rng(args.seed).choice(len(liturgy), args.liturgy, replace=False))]
@@ -180,6 +192,63 @@ def cmd_build(args):
     print(f"wrote {OUT.relative_to(ROOT)}/train.npz, valid.npz, meta.json")
 
 
+def build_kto(args, tokenized, mix: Path, tok_path: Path, eos_name: str, eos: int):
+    import numpy as np
+
+    d = ROOT / args.kto
+    rows = [json.loads(l) for l in open(d / "train.jsonl", encoding="utf-8")]
+    held = [json.loads(l) for l in open(d / "valid.jsonl", encoding="utf-8")]
+    if any("prompt" not in r or "label" not in r for r in rows + held):
+        sys.exit(f"{d}: every record needs a prompt and a label (pilot.py kto)")
+    x_rows, x_held = tokenized(rows), tokenized(held)
+    rng = np.random.default_rng(args.seed)
+    train = []
+    for _ in range(args.epochs):  # whole batches only: the few left over differ each epoch
+        order = rng.permutation(len(rows))
+        train += [(*x_rows[i], rows[i]["label"]) for i in order[:len(order) // args.batch * args.batch]]
+    pairs = []
+    for b in range(0, len(train), args.batch):
+        chunk = train[b:b + args.batch]
+        for j, (x, k, _) in enumerate(chunk):
+            y, ky, _ = chunk[j - 1]  # this prompt, the batch's previous reply
+            pairs.append((x[:k] + y[ky:], k))
+    held_t = [(*x, r["label"]) for x, r in zip(x_held, held)]
+    valid_t = tokenized([json.loads(l) for l in open(mix / "valid.jsonl", encoding="utf-8")])
+    too_long = sum(len(x) > args.max_seq for x, _, _ in train + held_t) + sum(len(x) > args.max_seq for x, _ in pairs)
+    if too_long:
+        sys.exit(f"{too_long} records longer than {args.max_seq} tokens: their replies would be cut")
+
+    def arrays(rows, prefix=""):
+        lens = np.array([len(r[0]) for r in rows], dtype=np.int32)
+        return {prefix + "ids": np.concatenate([np.asarray(r[0], dtype=np.int32) for r in rows]),
+                prefix + "starts": np.concatenate([[0], np.cumsum(lens)[:-1]]).astype(np.int64),
+                prefix + "lens": lens, prefix + "offsets": np.array([r[1] for r in rows], dtype=np.int32)}
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    np.savez(OUT / "train.npz", **arrays(train), **arrays(pairs, "kl_"),
+             labels=np.array([int(r[2]) for r in train], dtype=np.int8), batch=np.array(args.batch))
+    np.savez(OUT / "heldout.npz", **arrays(held_t), labels=np.array([int(r[2]) for r in held_t], dtype=np.int8),
+             batch=np.array(args.batch))
+    np.savez(OUT / "valid.npz", **arrays(valid_t), kinds=np.zeros(len(valid_t), dtype=np.int8))
+    kept = sum(r[2] for r in train)
+    meta = {
+        "built": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mode": "kto", "model": MODEL,
+        "revision": REVISION, "tokenizer": str(tok_path / "tokenizer.json"),
+        "tokenizer_sha256": sha256(tok_path / "tokenizer.json"), "eos": [eos_name, eos], "kto": args.kto,
+        "mix": args.mix, "batch": args.batch, "epochs": args.epochs, "seed": args.seed, "max_seq": args.max_seq,
+        "records": len(train), "kept": kept, "dropped": len(train) - kept, "updates": len(train) // args.batch,
+        "heldout": len(held_t), "heldout_kept": sum(r[2] for r in held_t), "valid": len(valid_t),
+        "train_sha256": sha256(OUT / "train.npz"), "valid_sha256": sha256(OUT / "valid.npz"),
+        "heldout_sha256": sha256(OUT / "heldout.npz"),
+    }
+    (OUT / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    print(f"{len(train)} replies ({len(rows)} x {args.epochs} epochs, whole batches of {args.batch}): {kept} kept, "
+          f"{len(train) - kept} dropped; {len(train) // args.batch} updates")
+    print(f"held out: {len(held_t)} replies, {meta['heldout_kept']} kept; {len(valid_t)} liturgy validation pieces")
+    print(f"longest record {max(len(x) for x, _, _ in train + held_t)} tokens, longest pairing {max(len(x) for x, _ in pairs)}")
+    print(f"wrote {OUT.relative_to(ROOT)}/train.npz, heldout.npz, valid.npz, meta.json")
+
+
 # --- launch, status ----------------------------------------------------------------------
 
 def jobs(folder: Path | None = None) -> list[dict]:
@@ -196,13 +265,23 @@ def the_job(args) -> dict:
 
 def cmd_launch(args):
     meta = json.loads((OUT / "meta.json").read_text(encoding="utf-8"))
-    for name in ("train", "valid"):
+    kto = meta.get("mode") == "kto"
+    for name in ("train", "valid") + (("heldout",) if kto else ()):
         if sha256(OUT / f"{name}.npz") != meta[f"{name}_sha256"]:
             sys.exit(f"{name}.npz has changed since build: run build again")
+    if kto and not args.init:
+        sys.exit("a KTO run starts from an adapter, its reference: --init RUN (e.g. round5)")
     flavor = args.flavor
     timeout = args.timeout or ("30m" if args.test else "3h")
     script_args = [str(OUT / "train.npz"), str(OUT / "valid.npz"), "--out", "/data/out",
                    "--model", MODEL, "--revision", meta["revision"]]
+    if kto:
+        script_args += ["--kto", "--heldout", str(OUT / "heldout.npz")]
+    for flag in ("lr", "beta"):
+        if getattr(args, flag) is not None:
+            if flag == "beta" and not kto:
+                sys.exit("--beta is KTO's")
+            script_args += [f"--{flag}", str(getattr(args, flag))]
     if args.test:
         script_args += ["--limit", str(args.test), "--valid-limit", "8", "--report", "2", "--save-every", "10"]
     volumes, init = [], None
@@ -310,6 +389,10 @@ def cmd_fetch(args):
     if (dest / "valid.json").exists():
         v = json.loads((dest / "valid.json").read_text())
         print("  validation: " + ", ".join(f"{k} {x['val_loss']:.3f}" for k, x in v.items() if k != "pieces"))
+        if "auc" in v.get("end", {}):
+            print("  held out (KTO): " + ", ".join(
+                f"{k} AUC {x['auc']:.3f}, kept {x['reward_kept']:+.2f}, dropped {x['reward_dropped']:+.2f}"
+                for k, x in v.items() if k != "pieces"))
 
 
 def cmd_check(args):
@@ -367,6 +450,9 @@ def main():
     p.add_argument("--liturgy", type=int, help="only this many pieces of the mix, drawn at random (default: all)")
     p.add_argument("--max-seq", type=int, default=1024)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--kto", metavar="DIR", help="KTO: the labelled replies from pilot.py kto (DIR/train.jsonl, valid.jsonl)")
+    p.add_argument("--batch", type=int, default=8, help="with --kto: replies an update (default %(default)s)")
+    p.add_argument("--epochs", type=int, default=1, help="with --kto: passes over the replies (default %(default)s)")
     p = sub.add_parser("launch")
     p.add_argument("--init", metavar="RUN", help="start from RUN's adapter (e.g. full): a second stage")
     p.add_argument("--test", type=int, nargs="?", const=40, metavar="N",
@@ -374,6 +460,8 @@ def main():
     p.add_argument("--flavor", default="a100-large", help="the GPU (default %(default)s: A100 80 GB)")
     p.add_argument("--timeout", help="e.g. 30m or 3h (default 30m for --test, 3h for the full run)")
     p.add_argument("--dry-run", action="store_true", help="say what would run, and launch nothing")
+    p.add_argument("--lr", type=float, help="the learning rate (default train_cloud.py's: 3e-5, or 1e-5 for KTO)")
+    p.add_argument("--beta", type=float, help="KTO's beta (default train_cloud.py's: 0.1)")
     for name in ("status", "fetch", "check"):
         p = sub.add_parser(name)
         p.add_argument("--job", help="a job id from pilot/out/RUN/jobs.jsonl (default: the last launched)")

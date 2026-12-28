@@ -31,10 +31,24 @@ It writes these to --out:
 
 With --init-adapter it starts from an earlier run's adapter instead of a new LoRA, with a fresh
 optimizer and schedule: a second stage of training.
+
+With --kto it trains by KTO (Kahneman-Tversky Optimization, Ethayarajh et al. 2024) instead, on
+replies the artist marked keep (desirable) or drop (undesirable), from --init-adapter, which is also
+the reference: each reply's reward is its log-probability under the adapter being trained less that
+under the starting one. With z, the batch's estimate of how far the policy has moved from the
+reference (its rewards on each prompt paired with another record's reply, never below 0, and not
+learnt through), a kept reply costs 1 - sigmoid(beta (reward - z)) and a dropped one 1 - sigmoid(beta
+(z - reward)), each times its weight. As in TRL's KTOTrainer: no dropout (the model stays in eval
+mode, so at the start the policy is the reference exactly), the batch's replies paired with the
+batch's previous reply for z (cloud.py build --kto pairs them), summed log-probabilities, and torch's
+AdamW. The reference's log-probabilities are computed once, before the first update. --heldout is
+checked at the start, middle and end: the mean reward of the kept and the dropped, and how well the
+reward tells them apart (AUC); the liturgy's validation loss is reported as before.
 """
 import argparse
 import json
 import math
+import sys
 import time
 from pathlib import Path
 
@@ -100,13 +114,144 @@ def loss_sum(model, x: np.ndarray, offset: int, device) -> tuple[torch.Tensor, i
 @torch.no_grad()
 def validate(model, valid, max_seq: int, device) -> tuple[float, list[list[float]]]:
     """Token-weighted mean loss, as mlx-lm's evaluate, and each piece's [summed loss, tokens]."""
+    was = model.training
     model.eval()
     per = []
     for x, off in valid:
         s, n = loss_sum(model, x[:max_seq], off, device)
         per.append([s.item(), n])
-    model.train()
+    model.train(was)
     return sum(s for s, _ in per) / max(1, sum(n for _, n in per)), per
+
+
+# --- KTO ------------------------------------------------------------------------------------
+
+def labelled(path: str, limit: int | None):
+    """A KTO file from cloud.py build --kto: its records, their labels (True: kept), the records that
+    pair each prompt with another reply, for z (None in heldout.npz), and the batch size."""
+    z = np.load(path, allow_pickle=False)
+    n = len(z["starts"]) if limit is None else min(limit, len(z["starts"]))
+
+    def cut(prefix: str):
+        ids, starts, lens, offsets = (z[prefix + k] for k in ("ids", "starts", "lens", "offsets"))
+        return [(ids[starts[i]:starts[i] + lens[i]], int(offsets[i])) for i in range(n)]
+    return cut(""), [bool(v) for v in z["labels"][:n]], cut("kl_") if "kl_ids" in z else None, int(z["batch"])
+
+
+@torch.no_grad()
+def logps(model, rows, max_seq: int, device) -> list[tuple[float, int]]:
+    """Each record's summed log-probability from its offset on (the reply), and how many tokens."""
+    found = []
+    for x, off in rows:
+        s, n = loss_sum(model, x[:max_seq], off, device)
+        found.append((-s.item(), n))
+    return found
+
+
+def auc(scores, labels) -> float:
+    """How often a kept reply scores above a dropped one (ties count half): 0.5 is chance."""
+    pos = [s for s, y in zip(scores, labels) if y]
+    neg = [s for s, y in zip(scores, labels) if not y]
+    if not pos or not neg:
+        return float("nan")
+    return sum((p > q) + 0.5 * (p == q) for p in pos for q in neg) / (len(pos) * len(neg))
+
+
+def mean(xs) -> float:
+    return sum(xs) / len(xs) if xs else float("nan")
+
+
+def kto(args, model, params, valid, out: Path, device, run_info: dict):
+    train, labels, pairs, batch = labelled(args.train, args.limit)
+    held, held_labels, _, _ = labelled(args.heldout, args.valid_limit) if args.heldout else ([], [], None, 0)
+    if any(len(x) > args.max_seq for x, _ in train + pairs + held):
+        sys.exit(f"records longer than {args.max_seq} tokens: their replies would be cut")
+    model.eval()  # no dropout, as TRL's disable_dropout: at the start the policy is the reference exactly
+    tic = time.monotonic()
+    ref, ref_pairs, ref_held = (logps(model, rows, args.max_seq, device) for rows in (train, pairs, held))
+    print(f"the reference's log-probabilities: {len(train)} replies, {len(pairs)} pairings, {len(held)} held out, "
+          f"in {time.monotonic() - tic:.0f} s", flush=True)
+    # does the starting adapter already find the kept replies likelier? per token, so length does not decide
+    print(f"the reference's log-probability per token, kept against dropped: AUC {auc([s / n for s, n in ref], labels):.3f}"
+          + (f" (training), {auc([s / n for s, n in ref_held], held_labels):.3f} (held out)" if held else ""), flush=True)
+    nd, nu = sum(labels), len(labels) - sum(labels)
+    ratio = args.desirable_weight * nd / max(1e-9, args.undesirable_weight * nu)
+    print(f"{nd} kept, {nu} dropped: weighted, {ratio:.2f} kept to 1 dropped (the paper advises 1 to 4/3); "
+          f"beta {args.beta}, {batch} replies an update", flush=True)
+
+    updates = len(train) // batch
+    decay = max(1, updates - args.warmup)
+    lr_at = schedule(args.lr, args.warmup_init, args.warmup, decay, args.lr / 10)
+    opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
+    (out / "run.json").write_text(json.dumps({**run_info, "iters": len(train), "updates": updates, "decay": decay,
+                                              "batch": batch, "kept": nd, "dropped": nu}, indent=1))
+    log = open(out / "log.jsonl", "a", encoding="utf-8")
+    vals = {}
+
+    def evaluate(name: str, step: int):
+        tic = time.monotonic()
+        loss, per = validate(model, valid, args.max_seq, device)
+        model.eval()
+        now = logps(model, held, args.max_seq, device)
+        r = [a[0] - b[0] for a, b in zip(now, ref_held)]
+        vals[name] = {"update": step, "val_loss": loss,
+                      "reward_kept": mean([x for x, y in zip(r, held_labels) if y]),
+                      "reward_dropped": mean([x for x, y in zip(r, held_labels) if not y]),
+                      "auc": auc(r, held_labels),
+                      "logp_per_token_change": sum(a[0] - b[0] for a, b in zip(now, ref_held)) / max(1, sum(n for _, n in now))}
+        if name == "end":
+            vals["pieces"] = per
+        (out / "valid.json").write_text(json.dumps(vals))
+        v = vals[name]
+        print(f"validation ({name}, update {step}): liturgy loss {loss:.3f}; held out: reward of the kept "
+              f"{v['reward_kept']:+.2f}, of the dropped {v['reward_dropped']:+.2f}, AUC {v['auc']:.3f}, "
+              f"{v['logp_per_token_change']:+.3f} log-probability a token; {time.monotonic() - tic:.0f} s", flush=True)
+
+    evaluate("start", 0)
+    window = {"loss": [], "kl": [], "kept": [], "dropped": []}
+    start = time.monotonic()
+    for u in range(updates):
+        idx = range(u * batch, (u + 1) * batch)
+        with torch.no_grad():  # z: how far the policy has moved, on mismatched pairs; not learnt through
+            moved = [-loss_sum(model, *pairs[i], device)[0].item() - ref_pairs[i][0] for i in idx]
+        z = max(0.0, mean(moved))
+        for i in idx:
+            x, off = train[i]
+            reward = -loss_sum(model, x, off, device)[0] - ref[i][0]
+            if labels[i]:
+                loss = args.desirable_weight * (1 - torch.sigmoid(args.beta * (reward - z)))
+            else:
+                loss = args.undesirable_weight * (1 - torch.sigmoid(args.beta * (z - reward)))
+            (loss / batch).backward()
+            window["loss"].append(loss.item())
+            window["kept" if labels[i] else "dropped"].append(reward.item())
+        window["kl"].append(z)
+        lr = lr_at(u)
+        for g in opt.param_groups:
+            g["lr"] = lr
+        opt.step()
+        opt.zero_grad(set_to_none=True)
+        step = u + 1
+        if step % args.report == 0 or step == updates:
+            now = time.monotonic()
+            row = {"update": step, "loss": mean(window["loss"]), "kl": mean(window["kl"]),
+                   "reward_kept": mean(window["kept"]), "reward_dropped": mean(window["dropped"]), "lr": lr,
+                   "elapsed_min": (now - start) / 60, "left_min": (now - start) / step * (updates - step) / 60,
+                   "peak_gb": torch.cuda.max_memory_allocated() / 2**30 if device.type == "cuda" else 0}
+            log.write(json.dumps(row) + "\n")
+            log.flush()
+            print(f"update {step}/{updates}: loss {row['loss']:.3f}, z {row['kl']:.2f}, reward of the kept "
+                  f"{row['reward_kept']:+.2f}, of the dropped {row['reward_dropped']:+.2f}, lr {lr:.2e}, "
+                  f"{row['peak_gb']:.1f} GB, {row['left_min']:.0f} min left", flush=True)
+            window = {k: [] for k in window}
+        if step % args.save_every == 0:
+            model.save_pretrained(out / "adapter-latest")
+        if step == updates // 2:
+            evaluate("mid", step)
+            model.save_pretrained(out / "adapter-mid")
+    evaluate("end", updates)
+    model.save_pretrained(out / "adapter")
+    return updates
 
 
 def main():
@@ -119,7 +264,7 @@ def main():
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--scale", type=float, default=20.0)
     ap.add_argument("--dropout", type=float, default=0.05)
-    ap.add_argument("--lr", type=float, default=3e-5)
+    ap.add_argument("--lr", type=float, help="default 3e-5, or 1e-5 with --kto")
     ap.add_argument("--warmup", type=int, default=20, help="updates")
     ap.add_argument("--warmup-init", type=float, default=1e-7)
     ap.add_argument("--grad-accum", type=int, default=2)
@@ -132,7 +277,17 @@ def main():
     ap.add_argument("--save-every", type=int, default=1000, help="updates between saves of adapter-latest/")
     ap.add_argument("--device", default="cuda", help="cpu only to try the script on a tiny model")
     ap.add_argument("--init-adapter", help="a PEFT adapter folder to start from (a second stage), not a new LoRA")
+    ap.add_argument("--kto", action="store_true", help="KTO on kept and dropped replies (train.npz from build --kto), "
+                                                       "from --init-adapter, which is also the reference")
+    ap.add_argument("--heldout", help="with --kto: heldout.npz, the marked replies kept back to check on")
+    ap.add_argument("--beta", type=float, default=0.1, help="with --kto: KTO's beta (default %(default)s)")
+    ap.add_argument("--desirable-weight", type=float, default=1.0, help="with --kto: a kept reply's weight")
+    ap.add_argument("--undesirable-weight", type=float, default=1.0, help="with --kto: a dropped reply's weight")
     args = ap.parse_args()
+    if args.lr is None:
+        args.lr = 1e-5 if args.kto else 3e-5
+    if args.kto and not args.init_adapter:
+        sys.exit("--kto starts from a trained adapter (--init-adapter), which is also its reference")
 
     import peft
     import transformers
@@ -149,7 +304,7 @@ def main():
 
     train = records(args.train, args.limit)
     valid = records(args.valid, args.valid_limit)
-    print(f"{len(train)} records to train on, {len(valid)} validation pieces", flush=True)
+    print(f"{len(train)} {'replies' if args.kto else 'records'} to train on, {len(valid)} validation pieces", flush=True)
 
     began = time.monotonic()
     # the concrete class, not an Auto one: the repository's own code (llmjp4_*.py) is never loaded
@@ -176,6 +331,13 @@ def main():
     dtypes = sorted({str(p.dtype) for p in params})
     print(f"loaded in {time.monotonic() - began:.0f} s; {len(params)} LoRA tensors, {n_params / 1e6:.3f}M "
           f"parameters ({', '.join(dtypes)})", flush=True)
+    if args.kto:
+        run_info = {**vars(args), "lora_tensors": len(params), "lora_parameters": n_params, "torch": torch.__version__,
+                    "transformers": transformers.__version__, "peft": peft.__version__, "gpu": gpu}
+        updates = kto(args, model, params, valid, out, device, run_info)
+        (out / "done.json").write_text(json.dumps({"updates": updates, "minutes": (time.monotonic() - began) / 60}))
+        print(f"done: {updates} updates, {(time.monotonic() - began) / 60:.0f} min", flush=True)
+        return
     model.train()
 
     iters = len(train)

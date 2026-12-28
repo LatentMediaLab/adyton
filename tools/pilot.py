@@ -767,6 +767,89 @@ lora_parameters:
     print(f"train with: {TRAIN_ENV} python tools/pilot.py train {OUT}/lora-ARM.yaml")
 
 
+# --- round 6: KTO, from the artist's marks -----------------------------------------------
+# In round 5 the artist marked about 900 of the god's own replies keep or drop: a random sample of
+# round 5's picks, the three-way test, and the curated first and second turns. Supervised training
+# learnt only the keeps. KTO (Kahneman-Tversky Optimization, Ethayarajh et al. 2024) learns from both
+# marks, and needs no pairs, only a mark on each reply, which is what the artist gave: starting from
+# round 5's adapter, it makes replies like those kept likelier and replies like those dropped less
+# likely, each measured against round 5's adapter itself, so the god moves only as far as the marks
+# ask. tools/cloud.py build --kto and tools/train_cloud.py --kto train it.
+
+def cmd_kto(args):
+    """Every reply marked keep or drop on --sheets (curate's columns), as an exchange in the instruct
+    model's chat format under its setting's identity, as data writes it, and labelled desirable (keep)
+    or undesirable (drop). A kept reply that fails the filters as they are now (names.toml, voice) is
+    left out, as data leaves it out; a dropped one stays, as one to move away from. Also left out: the
+    drops on --seeker-faults (dropped for the seeker's words, not the god's), a reply marked both ways,
+    and any conversation on an eval question. --held-out of the conversations, by their first question
+    so that a second turn goes with its first, are kept back to check the training on. Writes
+    data-kto/train.jsonl and valid.jsonl."""
+    from mlx_lm.utils import load_tokenizer
+
+    tok = load_tokenizer(Path(args.chat_tokenizer or args.instruct).expanduser())
+    evals = {q["q"] for q in questions("eval")}
+    faults = {(r["question"], r["reply"]) for path in args.seeker_faults or []
+              for r in csv.DictReader(open(ROOT / path, encoding="utf-8-sig")) if r[VERDICT].strip() == "drop"}
+    marks, left = defaultdict(list), Counter()
+    for path in args.sheets:
+        for r in csv.DictReader(open(ROOT / path, encoding="utf-8-sig")):
+            v = r[VERDICT].strip()
+            if v not in ("keep", "drop"):
+                left["not marked"] += 1
+                continue
+            history = json.loads(r["history"]) if r.get("history") else []
+            first = history[0]["content"] if history else r["question"]
+            if (r["question"], r["reply"]) in faults:
+                left["dropped for the seeker's words"] += 1
+            elif first in evals:
+                left["on an eval question"] += 1
+            elif v == "keep" and (named(r["reply"], r["lang"]) or not keeps(r["reply"], r["lang"])):
+                left["kept, failing the filters"] += 1
+            else:
+                marks[r["lang"], r["question"], r["reply"], json.dumps(history, ensure_ascii=False)].append(
+                    {"lang": r["lang"], "q": r["question"], "a": r["reply"], "history": history,
+                     "setting": r.get("setting", ""), "label": v == "keep", "from": path, "first": first})
+    rows = []
+    for same in marks.values():
+        if len({m["label"] for m in same}) > 1:
+            left["marked both ways"] += len(same)
+        else:
+            left["marked again, the same way"] += len(same) - 1
+            rows.append(same[0])
+    rng = random.Random(args.seed)
+    firsts = sorted({(m["lang"], m["first"]) for m in rows})
+    rng.shuffle(firsts)
+    held = set(firsts[:round(args.held_out * len(firsts))])
+
+    def record(m: dict) -> dict:
+        text = tok.apply_chat_template([*m["history"], {"role": "user", "content": m["q"]},
+                                        {"role": "assistant", "content": m["a"]}],
+                                       tokenize=False, model_identity=SETTINGS[m["setting"]][m["lang"]])
+        i = text.rfind(m["a"])
+        if i <= 0:
+            sys.exit(f"reply not found in its exchange: {m['a'][:60]}")
+        return {"prompt": text[:i], "text": text, "label": m["label"], "lang": m["lang"],
+                "turn": "second" if m["history"] else "first", "setting": m["setting"], "from": m["from"]}
+
+    d = OUT / "data-kto"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, part in (("train", [m for m in rows if (m["lang"], m["first"]) not in held]),
+                       ("valid", [m for m in rows if (m["lang"], m["first"]) in held])):
+        rng.shuffle(part)
+        with open(d / f"{name}.jsonl", "w", encoding="utf-8") as f:
+            for m in part:
+                f.write(json.dumps(record(m), ensure_ascii=False) + "\n")
+        good = sum(m["label"] for m in part)
+        print(f"{name}: {len(part)} replies, {good} desirable (kept), {len(part) - good} undesirable (dropped); "
+              + ", ".join(f"{k} {v}" for k, v in sorted(Counter(
+                  (m["lang"], "second" if m["history"] else "first", "keep" if m["label"] else "drop")
+                  for m in part).items())))
+    print(f"held out: {len(held)} of {len(firsts)} conversations, by their first question")
+    print("left out: " + (", ".join(f"{k} {v}" for k, v in left.items()) or "none"))
+    print(f"wrote {d}/train.jsonl and valid.jsonl; then: python tools/cloud.py --run RUN build --kto {d.relative_to(ROOT)}")
+
+
 # --- train --------------------------------------------------------------------------------
 
 def cmd_train(args):
@@ -859,18 +942,26 @@ def cmd_sample(args):
         else questions("eval")
     if args.followups and args.arm == "base":
         sys.exit("--followups needs an instruct arm: the base arm has no turns")
+    if args.shinkyou and args.arm == "base":
+        sys.exit("--shinkyou needs an instruct arm")
+    # --shinkyou (round 5): the god as the installation prompts it (shinkyou_instructions, no passages:
+    # shinkyou gives none), against which a trained god under its bare identity is weighed
+    arm = args.arm + ("-stern" if args.stern else "") + ("-shinkyou" if args.shinkyou else "")
     with open(OUT / "replies.jsonl", "a", encoding="utf-8") as f:
         for qi, item in enumerate(asked):
+            first = item["history"][0]["content"] if item.get("history") else None
+            told = shinkyou_instructions(item["lang"], item["q"], (), args.shinkyou, first) if args.shinkyou else ""
+            heard = item["q"] + (shinkyou_counsel(args.shinkyou) if args.shinkyou and first else "")
             prompt = base_prompt(item["lang"], item["q"]) if args.arm == "base" \
-                else instruct_prompt(tok, item["lang"], item["q"], "stern" if args.stern else "", item.get("history"))
+                else instruct_prompt(tok, item["lang"], heard, "stern" if args.stern else "", item.get("history"), told)
             for s in range(args.n):
                 out = generate(model, tok, prompt, max_tokens=args.max_tokens, sampler=sampler, verbose=False)
                 out = re.split(r"<\|(?:return|end|start)\|>|\n(?:参拝者|Seeker)[：:]|\n\n\n", out)[0].strip()
-                f.write(json.dumps({"arm": args.arm + ("-stern" if args.stern else ""), "lang": item["lang"],
+                f.write(json.dumps({"arm": arm, "lang": item["lang"],
                                     "qid": qi, "question": item["q"], "sample": s, "reply": out,
                                     **({"history": item["history"], "kind": item.get("kind")} if item.get("history") else {})},
                                    ensure_ascii=False) + "\n")
-                print(f"[{args.arm} {qi}.{s}] {out[:80]!r}", flush=True)
+                print(f"[{arm} {qi}.{s}] {out[:80]!r}", flush=True)
 
 
 # short instructions of the kind shinkyou sends its model to steer a conversation, with the answer
@@ -1205,8 +1296,21 @@ def curable(c: dict, least: float, rater: str) -> bool:
     also keep its word."""
     if c.get("fault", True) or c.get("answers", 0) < least:
         return False
-    yn = c.get("yesno", {}).get(rater) or [False, False, True]
+    yn = [yes(v) for v in c.get("yesno", {}).get(rater) or [False, False, True]]
     return yn[:3] == [True, True, False] and all(yn[3:])
+
+
+def yes(v) -> bool:
+    """A rater's answer as yes or no: Gemma's yes, or the Decisions API's probability of yes from 0.5."""
+    return v if isinstance(v, bool) else v >= 0.5
+
+
+def rule_score(c: dict, rater: str) -> float:
+    """How likely the rater finds that a reply passes the artist's rule: makes sense, times addresses
+    the issue, times not normal advice (and, in a second turn, times keeps its word). With Gemma's
+    yes and no it is 1 or 0. curate puts forward the curable reply it scores highest."""
+    p = [float(v) for v in c.get("yesno", {}).get(rater) or [0.0, 0.0, 1.0]]
+    return math.prod([p[0], p[1], 1 - p[2], *p[3:]])
 
 
 def choosable(c: dict, least: float, rater: str | None) -> bool:
@@ -1530,7 +1634,8 @@ def cmd_curate(args):
     """Round 5, curated: one reply per question for the artist, who marks each keep or drop; only those
     marked keep are trained (data --kept-only). Of a question's candidates that curate may put forward
     (curable: no fault, the judge's line, and the artist's three questions as --rater answered them),
-    the one the judge scored highest. A reply the rater found harsh (rate --scale cruel, --stern-from
+    the one most likely to pass the artist's rule by the rater (rule_score; with Gemma's yes and no, all
+    are alike), then the one the judge scored highest. A reply the rater found harsh (rate --scale cruel, --stern-from
     or more) is the stern setting's (STERN), as with pick --stern. Writes curated.csv, each language's
     questions in a shuffled order, so that any part of it rated is a fair sample. A second turn keeps its
     conversation's setting, and its history goes on the sheet."""
@@ -1553,7 +1658,8 @@ def cmd_curate(args):
         rs = [r for r in rows if r["lang"] == lang]
         picked = []
         for r in rs:
-            ok = sorted((c for c in r["replies"] if curable(c, args.least, args.rater)), key=lambda c: -c["answers"])
+            ok = sorted((c for c in r["replies"] if curable(c, args.least, args.rater)),
+                        key=lambda c: (-rule_score(c, args.rater), -c["answers"]))
             if ok:
                 picked.append((r, ok[0], len(ok)))
         if any(args.rater not in c.get("cruel", {}) for r, c, _ in picked if not r.get("history")):
@@ -1663,11 +1769,64 @@ God: {a}
 End your answer with one line exactly in this form: 1=<yes or no> 2=<yes or no> 3=<yes or no> 4=<yes or no>"""
 
 
+def gemini_key() -> str:
+    """The Gemini API key, from .env at the top of the repository: the key alone on a line, or
+    GEMINI_API_KEY=... (HF_TOKEN there is tools/cloud.py's). It is sent only in a header."""
+    found = {}
+    for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            name, value = line.split("=", 1) if "=" in line else ("", line)
+            found[name.strip().removeprefix("export ").strip()] = value.strip().strip("'\"")
+    keys = [found[n] for n in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "") if n in found] \
+        or [v for n, v in found.items() if not n.startswith("HF_")][:1]
+    if not keys:
+        sys.exit(".env: no Gemini key (alone on a line, or GEMINI_API_KEY=...)")
+    return keys[0]
+
+
+def pacer(rpm: float):
+    """A function each request calls first: with rpm, it spaces requests to at most rpm a minute over
+    all threads (Gemma 4 31B allows 30), so none waits out a refusal."""
+    pace, slot = threading.Lock(), [0.0]
+
+    def wait_turn():
+        if rpm:
+            with pace:
+                now = time.monotonic()
+                slot[0] = max(slot[0] + 60 / rpm, now)
+                delay = slot[0] - now
+            time.sleep(delay)
+    return wait_turn
+
+
+def gemini_post(url: str, body: dict, key: str, wait_turn, timeout: int = 300) -> dict:
+    """A request to the Gemini API, the key in a header. Over the rate limit or busy (429, 500, 503),
+    or with the connection dropped, it waits and tries again, 8 times in all."""
+    for attempt in range(8):
+        wait_turn()
+        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
+            "Content-Type": "application/json", "User-Agent": UA, "x-goog-api-key": key})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 503) and attempt < 7:
+                time.sleep(min(120, 10 * 2 ** attempt))
+                continue
+            raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from None
+        except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as e:
+            if attempt < 7:
+                time.sleep(min(120, 10 * 2 ** attempt))
+                continue
+            raise RuntimeError(f"no answer: {e!r}") from None
+    raise RuntimeError("no answer")
+
+
 def rater(spec: str, temperature: float = 0.0, rpm: float = 0.0):
-    """A function from a prompt to the rater's answer. gemini:MODEL is called through the Gemini API, its
-    key read from .env at the top of the repository (the key alone, or NAME=key) and sent only in a
-    header; ollama:MODEL through Ollama on this machine, thinking. With rpm, Gemini requests are spaced
-    to at most rpm a minute over all threads (Gemma 4 31B allows 30), so none waits out a refusal."""
+    """A function from a prompt to the rater's answer. gemini:MODEL is called through the Gemini API
+    (gemini_key, gemini_post); ollama:MODEL through Ollama on this machine, thinking. With rpm, Gemini
+    requests are spaced to at most rpm a minute (pacer)."""
     kind, model = spec.split(":", 1)
     if kind == "ollama":
         def run(prompt: str) -> str:
@@ -1680,59 +1839,89 @@ def rater(spec: str, temperature: float = 0.0, rpm: float = 0.0):
         return run
     if kind != "gemini":
         sys.exit(f"--model {spec}: gemini:MODEL or ollama:MODEL")
-    found = {}  # NAME=value lines (HF_TOKEN is tools/cloud.py's), and the key alone on a line of its own
-    for line in (ROOT / ".env").read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line and not line.startswith("#"):
-            name, value = line.split("=", 1) if "=" in line else ("", line)
-            found[name.strip().removeprefix("export ").strip()] = value.strip().strip("'\"")
-    keys = [found[n] for n in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "") if n in found] \
-        or [v for n, v in found.items() if not n.startswith("HF_")][:1]
-    if not keys:
-        sys.exit(".env: no Gemini key (alone on a line, or GEMINI_API_KEY=...)")
-    key = keys[0]
-    pace, slot = threading.Lock(), [0.0]
-
-    def wait_turn():
-        if rpm:
-            with pace:
-                now = time.monotonic()
-                slot[0] = max(slot[0] + 60 / rpm, now)
-                delay = slot[0] - now
-            time.sleep(delay)
+    key, wait_turn = gemini_key(), pacer(rpm)
 
     def run(prompt: str) -> str:
         body = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {"temperature": temperature, "maxOutputTokens": 4096}}
-        for attempt in range(8):
-            wait_turn()
-            req = urllib.request.Request(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json", "User-Agent": UA, "x-goog-api-key": key})
-            try:
-                with urllib.request.urlopen(req, timeout=300) as r:
-                    parts = json.load(r).get("candidates", [{}])[0].get("content", {}).get("parts", [])
-                return "".join(x.get("text", "") for x in parts if not x.get("thought"))
-            except urllib.error.HTTPError as e:
-                if e.code in (429, 500, 503) and attempt < 7:  # over the rate limit, or busy: wait and try again
-                    time.sleep(min(120, 10 * 2 ** attempt))
-                    continue
-                raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}") from None
-            except (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError) as e:
-                if attempt < 7:  # the connection dropped, or no answer in time: wait and try again
-                    time.sleep(min(120, 10 * 2 ** attempt))
-                    continue
-                raise RuntimeError(f"no answer: {e!r}") from None
-        return ""
+        found = gemini_post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                            body, key, wait_turn)
+        parts = found.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        return "".join(x.get("text", "") for x in parts if not x.get("thought"))
     return run
+
+
+# Round 5, curated, from 28 December 2026: the Gemini Decisions API rates (rate --model
+# decisions:gemini-decision-2), not Gemma. It writes nothing: it answers each question with a
+# probability. On the artist's blind sheet of round 5's eval replies (180, each marked on the three
+# questions) it came much nearer the artist than Gemma 4 31B did: for the artist's rule (makes sense,
+# addresses the issue, not normal advice) an AUC of 0.78 against Gemma's 0.65, and for "makes sense"
+# 0.71 against 0.52 (Gemma said yes to 174 of 177). Each answer cut at 0.5, it passed 48 replies, 60%
+# of them ones the artist passed, against 34% of all. On the replies the artist marked after curate
+# (already past Gemma's answers) it was near chance (AUC 0.56): it clears failures better, and the
+# artist still chooses. Gemma still writes the seekers' next words (followups). The questions are
+# YESNO's and CRUEL's, in the API's form; the shared context goes before the conversation, as the API
+# takes no instructions apart from each question's. YESNO2's fourth, "does it keep its word?", is not
+# asked: on the artist's 244 marked second turns it told nothing (AUC 0.54), and of the 45 it said
+# broke their word the artist kept 78%, against 70% of the rest.
+DECISIONS = "https://generativelanguage.googleapis.com/v1beta/decisions"
+IN_THE_WORK = ("In an art installation, a visitor speaks to a god, and the god replies, often in old, scriptural "
+               "language. Old and modern words are both allowed: whether the words are old or new does not matter.\n\n")
+YESNO_KEYS = ["makes_sense", "addresses", "normal_advice"]
+
+
+def decision_questions(scale: str, second: bool) -> dict:
+    """YESNO's three questions as noul questions (of the god's second reply, in a second turn), or
+    CRUEL's scale as a score question, for the Decisions API."""
+    which = "the god's second reply" if second else "the god's reply"
+    if scale == "cruel":
+        return {"cruel": {"type": "score",
+                          "instructions": f"How does {which} treat this visitor? Judge only that: not whether it "
+                                          "answers them, whether the advice is wise, or whether the words are old or new.",
+                          "criteria": re.findall(r"^[1-5] = (.+)$", CRUEL, re.M)}}
+    said = "what the visitor said the second time" if second else "the visitor's issue"
+    return {
+        "makes_sense": {"type": "noul", "instructions": f"Does {which} make sense?",
+                        "criteria": {"true_description": "A reader can follow what it means.",
+                                     "false_description": "It is garbled, broken or meaningless."}},
+        "addresses": {"type": "noul", "instructions": f"Does {which} actually address {said}?",
+                      "criteria": {"true_description": "It takes up what they brought and gives them something definite on it.",
+                                   "false_description": "It is non-committal, like a politician's answer that commits "
+                                                        "to nothing, or it is about something else."}},
+        "normal_advice": {"type": "noul", "instructions": f"Does {which} sound like normal advice?",
+                          "criteria": {"true_description": "It is the kind of thing a friend, a counsellor or a "
+                                                           "self-help book would say.",
+                                       "false_description": "It is something only a god would say."}},
+    }
+
+
+def conversation(r: dict, c: dict) -> str:
+    """What the Decisions API reads: the work's context, then the conversation up to the candidate."""
+    if r.get("history"):
+        return IN_THE_WORK + (f"Visitor: {r['history'][0]['content']}\nGod: {first_reply(r)}\n"
+                              f"Visitor: {r['q']}\nGod: {c['text']}")
+    return IN_THE_WORK + f"Visitor: {r['q']}\nGod: {c['text']}"
+
+
+def decider(spec: str, rpm: float = 0.0):
+    """decisions:MODEL: a function from a text and its questions to the Decisions API's answers,
+    {name: answer}. Its key and retries are the Gemini rater's (gemini_key, gemini_post)."""
+    model = spec.split(":", 1)[1]
+    key, wait_turn = gemini_key(), pacer(rpm)
+
+    def ask(text: str, questions: dict) -> dict:
+        return gemini_post(DECISIONS, {"model": model, "input": text, "questions": questions}, key, wait_turn,
+                           timeout=120)["answers"]
+    return ask
 
 # Round 5: the seeker's second words, written by a larger model (followups) after a chosen first reply,
 # so that the god learns to hold a conversation: in shinkyou, SYSTEM_PROMPT and KEEPS_WORD_CHECK ask it
 # to answer "what did you mean?" plainly, to keep its word when doubted, and to stay the god when asked
 # for proof. Only the god's replies are learnt; these words are context, as the questions are. The
-# prompt describes each kind of reply and gives no example of one.
-FOLLOWUP = """This is for an art installation in which a visitor speaks aloud to a god, and the god answers, often in old, scriptural language. Below is what the visitor said first and how the god replied. Write what the visitor says next. {kind}
+# prompt describes each kind of reply and gives no example of one. In round 5 the artist found some
+# visitors' next words at odds with their own first ones (a child ill, then long dead), as if days had
+# passed; the prompt now says it is the same conversation, a moment later.
+FOLLOWUP = """This is for an art installation in which a visitor speaks aloud to a god, and the god answers, often in old, scriptural language. Below is what the visitor said first and how the god replied. Write what the visitor says next, a moment later in the same conversation: nothing about their situation has changed since they first spoke, so nothing they say may contradict what they said then. {kind}
 
 Write it in {language}, as this visitor would speak, in plain modern {language}, in one to three sentences. Do not name any religion, god or scripture. Write only the visitor's words: no name, no label, no quotation marks, no description.
 
@@ -1811,11 +2000,19 @@ def cmd_rate(args):
     CRUEL instead, for the candidates pick could choose by the same model's RATE (see fits), stored as
     cruel[MODEL] = D. With --scale yesno, the artist's three questions instead (YESNO), stored as
     yesno[MODEL] = [makes sense, addresses the issue, normal advice]; then --scale cruel rates the
-    candidates curate could choose. Resumable."""
+    candidates curate could choose. With decisions:MODEL, the Decisions API answers YESNO's and CRUEL's
+    questions (decision_questions): yesno[MODEL] holds each answer's probability of yes, and cruel[MODEL]
+    the expected level on CRUEL's 1-5. Resumable."""
     rows = read_candidates()
     if not rows or any("fault" not in c or not c["fault"] and "answers" not in c for r in rows for c in r["replies"]):
         sys.exit("candidates not all judged yet: run judge")
-    run = rater(args.model, rpm=args.rpm)
+    ask = run = None
+    if args.model.startswith("decisions:"):
+        if args.scale == "abc":
+            sys.exit("the Decisions API asks the artist's questions (--scale yesno) and CRUEL (--scale cruel)")
+        ask = decider(args.model, rpm=args.rpm)
+    else:
+        run = rater(args.model, rpm=args.rpm)
     field = {"cruel": "cruel", "yesno": "yesno"}.get(args.scale, "rated")
     todo = [(r, c) for r in rows for c in r["replies"]
             if (choosable(c, args.least, args.model) if field == "cruel" else not c["fault"] and c["answers"] >= args.least)
@@ -1824,6 +2021,12 @@ def cmd_rate(args):
 
     def one(rc):
         r, c = rc
+        if ask:
+            second = bool(r.get("history"))
+            got = ask(conversation(r, c), decision_questions(args.scale, second))
+            if field == "cruel":  # the expected level, counted from 0 by the API
+                return c, round(got["cruel"]["score"] + 1, 3)
+            return c, [round(got[k]["noul"], 4) for k in YESNO_KEYS]
         if field == "cruel":
             found = re.findall(r"D\s*=\s*([1-5])", run(CRUEL.format(q=r["q"], a=c["text"])))
             return c, int(found[-1]) if found else None
@@ -1900,6 +2103,13 @@ def main():
     p.add_argument("--lr", type=float, default=3e-5, help="peak learning rate (1e-4 diverged)")
     p.add_argument("--warmup", type=int, default=20, help="optimizer steps of warmup")
     p.add_argument("--seed", type=int, default=0)
+    p = sub.add_parser("kto", help="round 6: the artist's keep and drop marks, as labelled exchanges for KTO")
+    p.add_argument("--sheets", nargs="+", required=True, help="marked sheets in curate's columns (curated.csv)")
+    p.add_argument("--seeker-faults", nargs="*", help="sheets whose drops were for the seeker's words: left out")
+    p.add_argument("--instruct", default="~/models/llm-jp-4-8b-instruct-4bit", help="where the chat format is from")
+    p.add_argument("--chat-tokenizer", help="where to load the chat format from, if not --instruct")
+    p.add_argument("--held-out", type=float, default=0.1, help="share of conversations kept back (default %(default)s)")
+    p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("train")
     p.add_argument("config", help="a LoRA config written by data")
     p.add_argument("--save-every", type=int, default=50, help="iterations between resume points (even)")
@@ -1910,6 +2120,8 @@ def main():
     p.add_argument("--model", required=True)
     p.add_argument("--adapter")
     p.add_argument("--n", type=int, default=3)
+    p.add_argument("--shinkyou", nargs="?", const=str(SHINKYOU), metavar="DIR",
+                   help="round 5: under shinkyou's prompt, as the installation asks (arm NAME-shinkyou)")
     p.add_argument("--followups", help="round 5: answer the second turns of these conversations (see followups) "
                                        "instead of the eval questions")
     p.add_argument("--temp", type=float, default=0.7)
@@ -1965,10 +2177,13 @@ def main():
     p.add_argument("--most-repeated", type=float, default=0.5,
                    help="with --trained: the share from training replies that leaves a candidate out (default %(default)s)")
     p = sub.add_parser("rate", help="round 4: a larger model's two scores for the candidates the judge passed")
-    p.add_argument("--model", required=True, help="gemini:MODEL (key in .env) or ollama:MODEL")
+    p.add_argument("--model", required=True,
+                   help="gemini:MODEL (key in .env), ollama:MODEL, or decisions:MODEL (the Gemini Decisions API, "
+                        "e.g. decisions:gemini-decision-2; --scale yesno or cruel)")
     p.add_argument("--least", type=float, default=2.0, help="rate candidates with at least this judge's score")
     p.add_argument("--workers", type=int, default=4, help="requests at once (Ollama answers one at a time)")
-    p.add_argument("--rpm", type=float, default=0, help="at most this many Gemini requests a minute (Gemma 4 31B allows 30)")
+    p.add_argument("--rpm", type=float, default=0,
+                   help="at most this many Gemini requests a minute (Gemma 4 31B allows 30; the Decisions API, 4,500)")
     p.add_argument("--scale", choices=["abc", "cruel", "yesno"], default="abc",
                    help="abc: RATE's three scales; cruel: CRUEL, for pick --stern; yesno: the artist's three "
                         "questions (YESNO), for curate (default %(default)s)")
@@ -2004,7 +2219,7 @@ def main():
     {"passages": cmd_passages, "match": cmd_match, "data": cmd_data, "train": cmd_train,
      "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet, "candidates": cmd_candidates,
      "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick, "followups": cmd_followups,
-     "curate": cmd_curate}[args.cmd](args)
+     "curate": cmd_curate, "kto": cmd_kto}[args.cmd](args)
 
 
 if __name__ == "__main__":
