@@ -985,3 +985,105 @@ en	eval	death	My mother died last spring and I cannot cry.
 en	eval	guilt	I betrayed my closest friend.
 en	eval	meaning	Are you listening to me?
 en	eval	fear	Tomorrow I go into surgery. I am frightened.
+# Round 9's test set, never trained on: written by Gemini (gemini-3.1-pro-preview), December 2026, from slot-filled prompts
+# with no example questions (tools/testset.py): 60 in Japanese, 40 in English.
+ja	test	decision	親にはまだ言ってないんですけど、進学せずにイラストレーターを目指すのって、やっぱり無謀なんですかね。
+ja	test	love	こういうの、ちょっと柄じゃないんですけど。付き合って三年の彼女に、そろそろプロポーズしようか迷ってます。でも、本当に僕なんかでいいのか自信がなくて。もし彼女も同じ気持ちでいてくれてるなら、何か分かりやすい合図みたいなものをくれませんか。例えば、帰りに彼女の好きなひまわりの花を見かけるとか、そんなんでいいんで。そしたら俺、今日絶対に指輪買いますから。
+ja	test	work	今月に入ってからクライアントの無茶振りがひどくて、もう体力の限界なんです。今夜の会議で理不尽な修正要求をきっぱり断れるように、少しだけ背中を押してください。それが無理なら、せめて先方のパソコンが一時的にフリーズしてくれれば助かります。
+ja	test	fear	明後日、先週受けた再検査の結果を聞きに病院へ行くんですが、本当はすごく怖いんです。もし悪い病気だったとしても、どうか取り乱さずに先生の話を聞けるように力を貸してください。一人娘には、まだしばらく心配をかけたくないんです。
+ja	test	money	家賃を三ヶ月も滞納してて、このままだと来週には本当に追い出されちゃうんです。もうどこからもお金を借りられないし、もしこの絶望的な状況を抜け出せる道があるなら、今すぐ私の目の前に見せてよ。道端に一万円札が落ちてるとか、急に割の良い仕事の電話が来るとか、なんでもいいからお願いだから助けて！
+ja	test	guilt	あの……昨日、クラスで親友のミカが陰口を言われてたのに、私、怖くて聞こえないふりしちゃったんです。助けたかったけど、もし私までハブられたらどうしようって思ったら、何もできなくて。でも、ミカは悪くないのに、なんで私がこんなに苦しい思いをしなきゃいけないの。こんな嫌な気持ちになるなら、いっそ全部忘れてしまいたい。私が弱いせいだって分かってるけど、これじゃあんまりだよ。ねえ、どうしたらあの子に謝れるの……？
+ja	test	anger	夫がまた私の貯金を勝手にパチンコにつぎ込んだので、あいつが二度とギャンブルできないように両手の指の骨でも折ってくれませんか。
+ja	test	meaning	私は四十年間、自分の時間も犠牲にして生徒たちのために生きてきたのに、退職した今、誰一人として会いに来やしない。結局、私の人生ってただの自己満足で、何の意味もなかったってことか。ずっと正しい道を歩んできたと信じていたのに、今は孤独で頭がおかしくなりそうだ。どうして誰も報われない人生なんて与えたんだ。こんな惨めな老後を過ごすために、必死に生きてきたわけじゃないぞ。もしそこにいるなら、私の人生の価値を今すぐここで証明してくれ！
+ja	test	loneliness	東京に来てから休日に誰とも一言も話さない日がずっと続いてるんですけど、私にもいつか居場所ができるなら、どうか今この瞬間に風を吹かせるとか、何か教えてもらえませんか。
+ja	test	family	先月亡くなった兄の遺品を整理していた時、兄が隠していた借金の督促状を見つけました。でも、それを破り捨てて、甥っ子たちには財産だけが残るように細工をしたんです。私は法律を犯したのかもしれませんが、ちっとも後悔はしていません。あの子たちには、優しい父親の記憶だけを持ったまま生きていってほしいんです。だから、もし罰を与えるというのなら、兄ではなく私だけにお願いします。これは、私一人で決めて勝手にやったことですから。
+ja	test	illness	妻の乳がん、もし本当にどうにかできるなら、助けてくれませんか。
+ja	test	death	なんで先週あの子が赤信号無視の車に轢かれて死ななきゃならなかったのよ！
+ja	test	decision	母親を施設に入れるべきか在宅で看るべきか、いくら考えても正解が分からなくて疲れました。
+ja	test	love	あの、30年一緒に暮らしてきた相手が最近認知症になってきて、その……私はどうすればいいんでしょうか。向こうの親族にはただの同居人ってことになってるんですけど、本当の事を話すべきですかね。
+ja	test	work	お願いします、今日のオーディションで最後にしますから、これが僕の進むべき道なら何かサインをください！もうバイトしながら夢を追うのも限界なんです。もしダメなら、はっきり諦める理由を目の前に見せてください。
+ja	test	fear	５年前に会社の在庫を勝手に持ち出したことがいつかバレるんじゃないかってずっと怖いんで、どうか許してください。
+ja	test	money	明日までにアパートの更新料払わないと追い出されちゃうから、お願いだから助けて。
+ja	test	guilt	昔、娘が高校生の時に付き合ってた子からの手紙、私が勝手に全部捨てちゃったんです。そのせいで娘は今でも私に心を閉ざしたままで……。ひどい母親だって分かってます、本当にごめんなさい。
+ja	test	anger	えっと……その、同じ部署の佐藤さんのことなんですけど。僕が徹夜で作ったデータを、いつも自分の手柄みたいに部長に提出するんです。正直、殴ってやりたいくらい腹が立ってて……でも、そんなことしたらクビになりますよね。怒りを抑えきれなくて、ここ最近夜もずっと眠れないんです。どうやってこの怒りを静めたらいいか、助けてもらえませんか。
+ja	test	meaning	あんたが本当にいるのかどうか、ぶっちゃけ分かんないけどさ。俺、毎日朝から晩まで塾と学校の往復だけで、これが一体何の意味があるのかなって思うんだよね。いい大学入って、いい会社に入るためだけに生きてるみたいでさ。俺の人生って、ただそのレールを外れないためのゲームなわけ？もし聞いてるなら、俺が生まれてきた意味とか、あるなら教えてよ。
+ja	test	loneliness	ねえ、僕がこの先ずっと一人じゃないって言うなら、今すぐここで何か音を鳴らしてよ……。
+ja	test	family	あの、夫の態度が最近ずっと冷たくて……。毎日顔を合わせるたびに、私が何か悪いことをしたのかなって苦しいんです。娘もその空気に気づいて、前より笑わなくなっちゃいました。私、このまま黙って耐えるべきなんでしょうか。それとも、思い切って話し合いを切り出すべきですか。どうすれば、また家族みんなで笑えるようになるのか教えてください。
+ja	test	illness	昨日、同棲してる恋人が進行性の難病だって診断されたんだけど、ふざけんなよ！あいつは酒もタバコもやらないで、毎日誰よりも真面目に働いてたのに、なんであいつがこんな目に遭わなきゃいけないんだよ。あんたがいるなら、今すぐあの病気を他の悪い奴にでもなすりつけて、あいつを元に戻せよ！
+ja	test	death	先週、高校からずっと一緒だった親友が事故で死んじゃったのに、私、まだ彼女のLINEにメッセージを送っちゃうんです。既読がつくはずないのに、朝起きるたびにスマホを見て絶望して……私、どうやってこれから生きていけばいいんですか？
+ja	test	decision	誰にも言ってないんですけど、親が望む医学部を受けるか、自分が本当にやりたい美大に行くか、もうずっと決められなくて……。毎晩寝ないで考えてたら、最近ご飯の味もしなくなってきちゃいました。どっちを選んでも誰かを裏切る気がして、もう考えるの疲れました。
+ja	test	love	妻が私の顔を忘れる日が多くなってきて、正直、もう家で世話をするのに限界を感じとるんだが、あんた本当にどうにかできるのか？わしら50年も一緒に生きてきたのに、こんな幕引きであんたは満足なのか教えてくれよ。もし奇跡ってやつがあるなら、もう一度だけ、妻に私の名前を呼ばせてはくれんか。
+ja	test	work	先月から休みなしで終電までデザインの修正作業をやらされてて、正直言って労働基準法違反のブラックすぎる環境なんだよね。上が無能だと現場が全部尻拭いさせられる仕組み、どうにかしてくれないかな。まあ、こんなこと言っても納品日は伸びないし、明日もまた朝からクライアントにペコペコするだけなんだけどさ。
+ja	test	fear	私がこの家で誰にも気づかれずに死んでしまう運命じゃないのなら、どうか明日の朝、庭の梅の花を咲かせてみせてくださいな。
+ja	test	money	あの……実は、奨学金を返すために始めたバイトのせいで留年しそうで、親にも内緒で消費者金融でお金を借りちゃったんです。毎月の利息を見るたびに吐き気がするくらい不安で、どうやって返せばいいのか全然わからなくて……。こんな馬鹿なこと、恥ずかしくて今まで誰にも言えませんでした。
+ja	test	guilt	その……先週、職場で大きな発注ミスがあった時、とっさに新しく入ったバイトの子のせいにしちゃったんだ。店長もそれを信じて、その子、すごく怒られて昨日バイト辞めちゃって……。でも、元はと言えばあの子がいつも確認をサボるから、私もイライラしてて……。だから私だけの責任じゃないって思いたいのに、全然眠れないんだよ。なんで私ばっかりこんな嫌な気持ちにならなきゃいけないの。もっと適当に生きてる奴らだっているのにさ。
+ja	test	anger	今まで誰にも言えなかったんですけど、夫が息子の進学資金を全部ギャンブルで使い込んだんです。私、あいつのこと絶対に許せなくて、毎日殺したいぐらい憎いんです。お願いですから、この狂いそうな怒りをどうにかしてください……！
+ja	test	meaning	五十年、ただ真面目に働いて家族を養ってきたのに、妻には先立たれ、今じゃ子供たちも寄り付かん。これが正しく生きてきた人間の末路だっていうなら、私の人生は一体何だったんだ！なあ、これから私はどうやって生きていけばいいんだよ！
+ja	test	loneliness	ねぇ、私はこのまま誰にも看取られずに、たった一人で死んでいくんでしょうか。
+ja	test	family	親に何度説明しても、私の性別のことを理解してくれなくて、お前はおかしいって言われ続けるんです。もう、家族と顔を合わせるのが本当に辛くて、心が壊れそうです。どうか、私がこれ以上傷つかないように助けてください。
+ja	test	illness	夫のガンがこれ以上ひどく痛まないように、どうかお守りください。
+ja	test	death	あの……三年前に事故で死んだ親友のことが、今でも頭から離れないんです。あいつじゃなくて、僕が助手席に乗っていればよかったって、ずっと考えてしまって。どうすれば、この苦しみから抜け出せるのか教えてください。
+ja	test	decision	ええと、あの、進路のことで迷ってます。本当は美大に行きたいんですけど、親は普通の大学に行けって言ってて。私、そんなに絵の才能があるわけじゃないから、親の言う通りにするのが正解な気もするんです。でも、どうしても諦めきれなくて。私は一体、どっちの道を選べば後悔しないんでしょうか？
+ja	test	love	ずっと支えてくれた恋人を酷く裏切ってしまったこと、どうかお許しください。
+ja	test	work	毎日毎日、職場で怒られてばかりで、自分は本当に生きてる価値がないんじゃないかって泣きたくなります。このまま今の仕事を続けるべきなのか、それとも辞めた方がいいのか。お願いですから、僕に何か分かりやすいしるしを見せてください。
+ja	test	fear	社会に出て責任を負うのがどうしても恐ろしくて、内定を蹴って逃げ出してしまった僕を許してください！
+ja	test	money	今月の税金の支払いで、また貯金がすっからかんですよ。
+ja	test	guilt	どうしよう、私のせいで先輩が会社を辞めることになったんです。あの時、酔った勢いで先輩の秘密を同僚に話してしまって……。今朝、引き継ぎのメールが来て、本当に頭が真っ白になりました。謝ろうにもLINEはブロックされてるし、家に行くのも怖くて。私はこれから、どうやって償えばいいんですか？
+ja	test	anger	……誰にも言ったことはないんですが、実は弟のことが心の底から憎いんです。母の介護には一切手を出さなかったくせに、実家を売ったお金だけはしっかり半分持っていきました。あいつが笑って遺産分割協議書にハンコを押した時の顔が、今も夢に出てきます。本当はあの場で殴り飛ばしてやりたかった。こんな汚い感情を抱えている自分が、たまに恐ろしくなるんです。
+ja	test	meaning	真面目に生きてれば報われるなんて、結局ただの気休めですよね。毎日終電まで残業して体を壊したのに、正社員にはなれませんでしたから。あんたが本当にいるなら、俺のこれまでの努力に何の意味があったのか説明してくれよ。
+ja	test	loneliness	夫と別れて、一人娘も遠くに嫁いでしまって、毎日がただただ長いんです。スーパーのレジ打ちが終わって暗いアパートに帰ると、誰とも言葉を交わさないまま夜が来ます。テレビの音だけが響く部屋で、急に涙が止まらなくなる日が増えました。あと何十年も、この静けさに耐えないといけないんでしょうか。どうすれば、この孤独から抜け出せるんですか……。
+ja	test	family	……あの、本当は、もう家族を捨てて一人になりたいんです。
+ja	test	illness	なんで妻がこんな目に遭わなきゃならないんだ。あいつは誰よりも優しくて、定年後は一緒にあちこち旅行しようって約束してたのに。抗がん剤の副作用で髪も抜けて、痛い痛いって泣くばかりで、私には背中をさするしかできない。あんなに苦しむくらいなら、私が代わりに病気になればよかった。あんまりじゃないか、こんな結末は。
+ja	test	death	こないだ死んだばあちゃんが天国にいるなら、なんか証拠みたいなのを俺に見せてよ。もし俺が今日の試合で打ったヒットを見ててくれたんなら、帰り道で急に風が吹くとかさ。……あー、一人でこんなこと言うの、すげえ恥ずかしいな。
+ja	test	decision	彼女が妊娠したって言われてから、もう三日も一睡もできてないんです。親には絶対に産むなと言われたし、俺もまだ学生で貯金なんて十万もないのに、彼女は産みたいって泣くばかりで。このままじゃ二人とも共倒れになるのは分かってるのに、どうしても中絶に同意するサインが書けません。俺は一体、どっちの道を選ぶのが正解なんですか？誰か、お願いだから答えを教えてください。
+ja	test	love	なんで俺ばっかりこんな目に遭うんだよ、ずっと好きだったミカは俺の親友と付き合い始めるし。毎日LINEして、あんなに優しくしてやったのに、結局顔がいいやつが勝つなら最初から言えよ。俺の人生にこれから先、本当に俺のこと好きになってくれる奴なんか現れるのかよ。もし運命の相手がいるなら、今すぐここに雷でも落として証明してみろ。どうせ何も起きないんだろうけどな、ふざけんな。
+ja	test	work	あのさ、聞こえてるなら答えてよ。昨日、上司に一週間徹夜して作ったデザインを全部やり直せって言われたんだよね。もうこれ以上、この会社で頑張る意味があるのかな。ねえ、私、辞表を出した方がいいのかな。それとも私がただ甘えてるだけ？どうすればいいのか、教えてよ。
+ja	test	fear	あの……私も母みたいに、いつか家族の顔すら忘れてしまうんでしょうか。
+ja	test	money	どうしても推しのライブに行きたくて、妹の貯金箱から三万円盗んでしまいました！あとで絶対返すつもりだったのに、バイトをクビになって返せなくて……。自分がこんな最悪な人間だってこと、もう誰にも言えなくて苦しいんです！
+ja	test	guilt	誰にも言ってないけど、先月、正社員になった佐藤さんのプレゼン資料のデータ、わざと消したのは私なの。だってあの子、私より後に入ってきたのに、なんであの子ばっかり評価されるわけ？悪いのは全部、こんな不公平な世の中を作ったそっちのせいだからね。
+ja	test	anger	えっと……また酔って母さんを殴った親父を殺してしまいそうなんですが、どうやってこの怒りを抑えればいいのか、どうか助けてくれませんか。
+ja	test	meaning	こんな歳になって恥ずかしいんですけど、これまで信じて生きてきた私の人生って、本当は空っぽで何の意味もなかったような気がするんです。
+ja	test	loneliness	五年前の離婚からずっと一人なんだけど、俺ってこのまま誰にも看取られずに死んでいく運命なのかな？
+ja	test	family	もう疲れたよ。毎日毎日、認知症のおばあちゃんの介護をして、自分の時間が全然ないんだ。両親は仕送りだけして、様子すら見に来てくれないし。このままだと、自分の心がすり減って消えちゃいそうだよ。お願いだから、少しだけでも休める時間をちょうだい。誰か私をこの家から助け出してよ。
+ja	test	illness	いくら薬を飲んでもうつ病が全く良くならないし、もう生きているだけでしんどいんだよ。
+ja	test	death	先週、幼馴染のハルが突然死んじゃって、どうしてもっと話を聞いてあげられなかったのかって夜も眠れないんです。お願い、時間を一週間前に戻して！ハルを助ける方法をどうか教えてください！
+en	test	anger	Look, um... I completely lost my temper with my neighbor yesterday over his property line, and I yelled some pretty nasty things. I'm still just furious that he cut down my oak trees, but I know I crossed a line. Can you please forgive me for being so cruel?
+en	test	guilt	I swore to my mother I would never put her in a facility, but I couldn't handle her dementia anymore and I just left her there on Tuesday. She cried the whole time and I have been too much of a coward to answer her phone calls since. Why did you make me so weak that I broke the only promise that ever mattered?
+en	test	family	Are my parents going to get a divorce now that my dad moved out?
+en	test	decision	I feel sick to my stomach about this, but please just give me a clear sign if I should take that new job in Seattle or stay here.
+en	test	work	I work stocking shelves at the hardware store downtown. Yesterday during my shift, I saw my supervisor loading boxes of power tools into his personal truck out back. I didn't say anything because I really need this job to pay for my community college classes next month. But I know it's stealing, and keeping it a secret just feels entirely wrong. Should I report him to the owners, or just keep my head down? Please tell me what I am supposed to do here.
+en	test	death	It was incredibly unfair of you to let my husband die three weeks before his company pension vested.
+en	test	money	I feel so stupid even saying this out loud, but I gave fifty thousand dollars of my retirement savings to an internet scammer last month. I thought I was making a smart investment, and now my bank accounts are completely empty. How am I supposed to afford to live for the rest of my life on basically nothing?
+en	test	fear	I am so tired of waking up in a cold sweat terrified about the rent increase they just pinned to my apartment door. I have been pulling double shifts at the restaurant for six months, but my knees are giving out and I just cannot keep up anymore. The eviction notice says I have until Friday, and I am absolutely paralyzed by the fear that I will end up sleeping in my old car. I have tried every single thing I can think of, and I just do not have any fight left in my bones. Will I ever get to a place where I actually feel safe?
+en	test	illness	Please just guide the surgeon's hands tomorrow morning when they try to take the tumor out of my sister's brain.
+en	test	meaning	Was there actually any grand purpose to all those decades I spent just punching a clock at the steel mill, or am I just talking to empty air right now?
+en	test	love	It is honestly so embarrassing that you let me get so worked up over a person who won't even text me back after we spent the entire weekend together.
+en	test	loneliness	The house is so quiet since Martha passed, and I just sit in my chair every evening listening to the clock tick. If you're actually listening, please, just give me a little breeze or a flicker of the porch light. I just need to know I'm not completely talking to the walls right now.
+en	test	anger	I hate my stepdad so much I can't even breathe sometimes. He threw my favorite jacket in the trash yesterday and called it garbage, and I just stood there shaking. I want to scream at him or break the windows on his truck. But I know if I do, my mom will just take his side again. Please, you have to help me figure out how to survive the next two years in that house. Just help me not explode.
+en	test	guilt	Last week I lied during the performance review and threw Sarah under the bus so I wouldn't lose my yearly bonus. My stomach has been in absolute knots every time I see her at the coffee machine. Am I ever going to be able to fix what I ruined, or is this awful feeling just permanent now?
+en	test	family	I work two jobs, sixty hours a week, and my kids still treat me like a stranger while my wife yells at me for never being home. It's not fair that I'm breaking my back to keep a roof over us and I'm still the bad guy. I can't keep living like a ghost in my own house!
+en	test	decision	Everyone keeps asking me if I'm going to take that scholarship at the state college or stay here to help run the family hardware store. It's driving me completely crazy because either way, I'm going to ruin someone's life. If I leave, my dad's back is too bad to lift the inventory, but if I stay, I'll resent him forever. Why do I have to be the one to choose between my own future and my dad's health? It's just too much pressure for one person.
+en	test	work	Uh, I've been applying for manager jobs at the shipping plants for eight months now, and I haven't gotten a single call back. I'm starting to think maybe my time doing that kind of work is just done. But I don't know what else I'm even good at. Could you maybe, I don't know, show me a sign if I'm supposed to pivot and do something else with my life?
+en	test	death	I haven't said this out loud to anyone, but when my brother died in that car crash last month, my very first thought wasn't sadness, it was relief. He was struggling with addiction for so long and dragging us all down with him, and... I just felt relieved the chaos was finally over.
+en	test	money	I took fifty dollars out of my roommate's drawer to pay for my sociology textbook, because my account is overdrawn and I was just so tired of skipping meals. I'm so sorry I stole from someone who trusted me. Please forgive me, I just didn't know what else to do anymore.
+en	test	fear	My wife is getting her biopsy results on Tuesday, and I am terrified the tumor has come back. I'm keeping it together for her, but realistically, I don't think I can handle raising the twins alone if she doesn't make it. I need to know what we're walking into this week. If the news is going to be bad, just give me a heads up, like a flat tire or something breaking in the house. I just need to prepare myself mentally.
+en	test	illness	I... um, I don't mean to be selfish, but it just isn't fair that I have to spend my whole summer inside taking care of my mom because of her lupus.
+en	test	meaning	I feel pretty stupid talking to the ceiling like this. But I quit my graphic design job on Tuesday because I felt like I was literally suffocating in that cubicle. Now my parents won't speak to me, and I only have fifty dollars in my checking account. I just need to know if I ruined my life, or if I'm actually on the right track. Could you just drop a book on my head or make the streetlights flicker if I'm supposed to keep going? Please, just give me some kind of tiny clue so I don't completely lose my mind.
+en	test	love	I have been married to Diane for forty-two years, and I've never told a single soul that I haven't been in love with her since 1995. She is a good woman and we built a fine life together, but the spark just quietly died out a long time ago. I am only saying it now because my chest finally feels too heavy holding onto it.
+en	test	loneliness	I don't even know if anyone is listening to me right now. But I'm really sorry for pushing Sarah away when she tried to sit with me at lunch yesterday. I got scared she was making fun of me, so I said something horrible about her clothes. Now I'm sitting in my bedroom completely by myself again, and it's entirely my own fault. I just want you to forgive me for being so defensive, if you're even there. Please help me figure out how to apologize to her tomorrow so I don't have to be this lonely anymore.
+en	test	anger	Why won't you punish Arthur for tricking me and stealing the very last of my savings?
+en	test	guilt	I took three thousand dollars from the youth soccer league fund last November to pay off my credit cards. Nobody has noticed it's missing yet, but the guilt sits right in the back of my throat every single day. I know I have to put the money back before the spring tournament, and I am saving up to do it. I am asking you to forgive me for being so weak when the financial pressure got too high. Just give me the grace to make it right without destroying my family.
+en	test	family	I mean, I don't even know if you're real, but it really sucks that my parents keep screaming at each other every single night.
+en	test	decision	I haven't told my daughters yet, but I'm completely paralyzed about whether to sell the house in Portland. The property taxes went up again, and fixing that leaky roof drained my emergency fund. If I sell, I can afford a nice little condo, but I'll lose the garden I planted with my late husband. I just stand in the yard staring at the roses, totally unable to pull the trigger on a realtor. I guess I'm hoping voicing this out loud will finally push me in one direction or the other.
+en	test	work	How the hell do you expect me to survive being laid off after giving twenty years of my blood and sweat to that factory?
+en	test	death	I need to admit that when my husband finally died of his illness last Tuesday, the absolute only thing I felt was relief.
+en	test	money	Look, I know it's incredibly shallow to bother you about this, but I'm completely drowning in credit card debt since the eviction last year. Is there any way I can just catch a break, maybe get that contract next week so I can finally breathe? I feel so stupid and ashamed even bringing it up.
+en	test	fear	I need you to forgive me for suffocating Leo. He got his license on Tuesday, and I haven't let him take the car out once because my chest just tightens up with sheer terror. I know I'm passing my own anxiety onto him, making him doubt himself. Please pardon my lack of trust in you to keep him safe on the road. I am trying so hard to let go of this fear. I just don't know how to stop picturing an accident.
+en	test	illness	Um, my little sister Maya goes back in for chemo tomorrow morning and she's just so scared of the needles. I don't really know how to do this, but please, can you just make her not throw up this time? Please just help her get through it without crying.
+en	test	meaning	I honestly don't think I believe there's a point to any of this anymore, just waking up and staring at spreadsheets until I die. I'm admitting right now that I've completely lost the spark I used to have when I was younger. I'm just empty, and I don't even care enough to try to fix it.
+en	test	love	I haven't said this out loud to anyone, but I think I'm falling for Sarah from down the hall. We were fixing her sink on Friday, and she laughed at this dumb joke I made, and I just felt... I don't know, like a teenager again. It's ridiculous for a guy my age to get butterflies over sharing a cup of coffee. I feel like an absolute idiot even admitting it out loud. I just wanted to say it to someone, I guess.
+en	test	loneliness	Why is it so impossibly hard for me to just walk up to people in the dining hall and say hello? I've been on campus for three months and I haven't hung out with a single person outside of class. Is there something fundamentally broken in me that makes everybody else stay away?
+en	test	guilt	How do I make it right after I stole Mark's proposal for the client pitch and passed it off as my own?
+en	test	family	I need to admit that I actually felt a deep sense of relief when my youngest finally packed up and moved out to Seattle last month. Everyone expects me to be heartbroken about an empty nest, but the truth is I'm just glad to finally have my house completely to myself. I love them, but I'm just so done being a caretaker.
+en	test	decision	Please, just tell me if I should sign the consent forms for the risky bypass surgery or just let nature take its course.
+en	test	work	Look, I know it's stupid to bring this up to you, with everything else going on in the world. But I just can't take another shift at the drive-thru with Mr. Henderson yelling at me about the fry timer. It makes me feel like such a loser to even care this much. I just stand there in that grease-smelling polyester shirt, letting him humiliate me in front of everyone. Why does it have to be this hard just to save up for a stupid used car? I feel dumb even talking about this.

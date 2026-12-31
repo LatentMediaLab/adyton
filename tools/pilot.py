@@ -788,7 +788,7 @@ def cmd_kto(args):
     from mlx_lm.utils import load_tokenizer
 
     tok = load_tokenizer(Path(args.chat_tokenizer or args.instruct).expanduser())
-    evals = {q["q"] for q in questions("eval")}
+    evals = {q["q"] for split in ("eval", "test") for q in questions(split)}
     faults = {(r["question"], r["reply"]) for path in args.seeker_faults or []
               for r in csv.DictReader(open(ROOT / path, encoding="utf-8-sig")) if r[VERDICT].strip() == "drop"}
     marks, left = defaultdict(list), Counter()
@@ -803,7 +803,7 @@ def cmd_kto(args):
             if (r["question"], r["reply"]) in faults:
                 left["dropped for the seeker's words"] += 1
             elif first in evals:
-                left["on an eval question"] += 1
+                left["on an eval or test question"] += 1
             elif v == "keep" and (named(r["reply"], r["lang"]) or not keeps(r["reply"], r["lang"])):
                 left["kept, failing the filters"] += 1
             else:
@@ -848,6 +848,305 @@ def cmd_kto(args):
     print(f"held out: {len(held)} of {len(firsts)} conversations, by their first question")
     print("left out: " + (", ".join(f"{k} {v}" for k, v in left.items()) or "none"))
     print(f"wrote {d}/train.jsonl and valid.jsonl; then: python tools/cloud.py --run RUN build --kto {d.relative_to(ROOT)}")
+
+
+# Round 9: the artist chooses the better of two replies the model wrote to the same words (pairs),
+# and the choices train it by DPO (dpo). One choice a screen, on rate.py's page (a column whose words
+# include A and B); A is the first of the two rows.
+CHOICE = "better reply (A/B/both good/both bad)"
+
+
+def setting_of(r: dict) -> str:
+    """A sampled reply's setting: sample --stern marks its arm NAME-stern."""
+    return "stern" if r.get("arm", "").endswith("-stern") else r.get("setting", "")
+
+
+def by_prompt(path: str) -> dict:
+    """sample's replies, grouped by what they answer: language, words, conversation so far, setting."""
+    groups = defaultdict(list)
+    for r in map(json.loads, open(ROOT / path, encoding="utf-8")):
+        groups[r["lang"], r["question"], json.dumps(r.get("history") or [], ensure_ascii=False), setting_of(r)].append(r)
+    return groups
+
+
+def cmd_pairs(args):
+    """Round 9: a blind sheet of pairs, two replies by the same model to the same words (sample --n 2 on
+    --samples), for the artist to choose the better of. Only pairs whose two replies differ and both
+    pass the filters (names.toml, voice) and the repeat check, so that the choice is the artist's
+    alone; none on an eval or test question. Every second turn, and --first-ja and --first-en first
+    turns at random. With --scores (the Decisions API's answers to YESNO_KEYS for each reply), only pairs
+    whose replies both make sense and both address the seeker, each at --least or more: whether a reply
+    is normal advice or something only a god would say is left to the artist's choice. With --against, a sheet comparing two models instead: --samples' first reply to
+    each prompt against --against's, on every prompt both answered, with no filter (a model's faults
+    are part of what is weighed), only identical replies left out. The pairs are shuffled, and each
+    pair's two replies, so the sheet stays blind: NAME.csv (rate.py), and NAME-key.csv, which says
+    which reply is which."""
+    if args.against:
+        return pairs_against(args)
+    groups = by_prompt(args.samples)
+    unseen = {q["q"] for split in ("eval", "test") for q in questions(split)}
+    left, firsts, seconds = Counter(), defaultdict(list), []
+    scores = json.loads((ROOT / args.scores).read_text(encoding="utf-8")) if args.scores else None
+
+    def passes(r: dict, hist: str) -> bool:
+        k = f"{r['lang']}|{r['question']}|{hist}|{r['sample']}|{r['reply']}"
+        if k not in scores:
+            sys.exit(f"{args.scores}: no scores for {k[:80]}")
+        return min(scores[k][:2]) >= args.least  # makes_sense, addresses
+    for (lang, q, hist, setting), rs in groups.items():
+        history = json.loads(hist)
+        a = [r["reply"].strip() for r in rs]
+        why = ("not two replies" if len(rs) != 2 else
+               "an eval or test question" if (history[0]["content"] if history else q) in unseen else
+               "the same reply twice" if a[0] == a[1] else
+               "a name" if any(named(x, lang) for x in a) else
+               "out of the god's voice" if any(not keeps(x, lang) for x in a) else
+               "a loop or a repeat" if any(is_repeat(x, history) for x in a) else
+               "not both making sense and addressing the seeker"
+               if scores is not None and not all(passes(r, hist) for r in rs) else None)
+        if why:
+            left[why] += 1
+        else:
+            (seconds if history else firsts[lang]).append(sorted(rs, key=lambda r: r["sample"]))
+    rng = random.Random(args.seed)
+    chosen = list(seconds)
+    for lang, n in (("ja", args.first_ja), ("en", args.first_en)):
+        pool = sorted(firsts[lang], key=lambda p: p[0]["question"])
+        chosen += rng.sample(pool, min(n, len(pool)))
+    eligible = Counter(lang for lang, ps in firsts.items() for _ in ps)
+    print(f"{len(groups)} prompts; eligible: {len(seconds)} second turns, first turns "
+          + ", ".join(f"{lang} {eligible[lang]}" for lang in ("ja", "en")))
+    print("left out: " + (", ".join(f"{k} {v}" for k, v in left.most_common()) or "none"))
+    write_pairs(chosen, args.name, rng)
+
+
+def pairs_against(args):
+    labels = args.labels.split(",") if args.labels else [Path(args.samples).stem, Path(args.against).stem]
+    if len(labels) != 2 or labels[0] == labels[1]:
+        sys.exit("--labels: two different names, for --samples and --against")
+    mine, theirs = by_prompt(args.samples), by_prompt(args.against)
+    left, chosen = Counter(), []
+    for k in sorted(set(mine) | set(theirs)):
+        if k not in mine or k not in theirs:
+            left[f"answered by {labels[0] if k in mine else labels[1]} only"] += 1
+            continue
+        a, b = (min(g[k], key=lambda r: r["sample"]) for g in (mine, theirs))
+        if a["reply"].strip() == b["reply"].strip():
+            left["the same reply from both"] += 1
+            continue
+        chosen.append([{**a, "_label": labels[0]}, {**b, "_label": labels[1]}])
+    print(f"{labels[0]} against {labels[1]}: {len(chosen)} prompts both answered")
+    print("left out: " + (", ".join(f"{k} {v}" for k, v in left.most_common()) or "none"))
+    write_pairs(chosen, args.name, random.Random(args.seed))
+
+
+def write_pairs(chosen: list, name: str, rng: random.Random):
+    rng.shuffle(chosen)
+    for p in chosen:
+        rng.shuffle(p)
+    OUT.mkdir(parents=True, exist_ok=True)
+    with open(OUT / f"{name}.csv", "w", encoding="utf-8-sig", newline="") as f, \
+         open(OUT / f"{name}-key.csv", "w", encoding="utf-8-sig", newline="") as k:
+        w, wk = csv.writer(f), csv.writer(k)
+        w.writerow(["item", "question", "reply", CHOICE, "notes", "history"])
+        wk.writerow(["item", "pair", "position", "sample", "lang", "turn", "setting", "qid", "arm"])
+        item = 0
+        for n, p in enumerate(chosen, 1):
+            for position, r in zip("AB", p):
+                item += 1
+                h = r.get("history") or []
+                w.writerow([item, r["question"], r["reply"].strip(), "", "",
+                            json.dumps(h, ensure_ascii=False) if h else ""])
+                wk.writerow([item, n, position, r["sample"], r["lang"], "second" if h else "first",
+                             setting_of(r), r.get("qid", ""), r.get("_label", r.get("arm", ""))])
+    # translations already made for earlier sheets, so that --translate has only the new ones to do
+    shown = {t for p in chosen for r in p for t in (r["question"], r["reply"].strip(),
+                                                    *(m["content"] for m in r.get("history") or []))}
+    trans = OUT / "translations.json"
+    have = json.loads(trans.read_text(encoding="utf-8")) if trans.exists() else {}
+    found = {}
+    for path in sorted(OUT.parent.glob("*/translations.json")) + [OUT.parent / "translations.json"]:
+        if path.exists() and path.parent != OUT:
+            for t, v in json.loads(path.read_text(encoding="utf-8")).items():
+                if t in shown and t not in have:
+                    found.setdefault(t, v)
+    if found:
+        trans.write_text(json.dumps({**have, **found}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(f"sheet: {len(chosen)} pairs, " + ", ".join(
+        f"{lang} {turn} {v}" for (lang, turn), v in sorted(Counter(
+            (p[0]["lang"], "second" if p[0].get("history") else "first") for p in chosen).items())))
+    if found:
+        print(f"{len(found)} texts already translated for earlier sheets, copied to {trans.name}")
+    print(f"wrote {OUT / (name + '.csv')} and {name}-key.csv; then: python tools/rate.py --translate ollama:qwen3:14b "
+          f"{os.path.relpath(OUT / (name + '.csv'), ROOT)}")
+
+
+def cmd_wins(args):
+    """Round 9: on a marked sheet from pairs --against, how often the artist chose each model's reply,
+    by language and turn, with a 95% interval (Wilson's) for the first model's share of the choices
+    made; both good and both bad are counted apart."""
+    sheet = {r["item"]: r for r in csv.DictReader(open(ROOT / args.sheet, encoding="utf-8-sig"))}
+    key = list(csv.DictReader(open(ROOT / (args.key or str(Path(args.sheet).with_name(
+        Path(args.sheet).stem + "-key.csv"))), encoding="utf-8-sig")))
+    pairs = defaultdict(dict)
+    for k in key:
+        pairs[k["pair"]][k["position"]] = (sheet[k["item"]][CHOICE].strip(), k)
+    arms = sorted({k["arm"] for k in key})
+    first = args.first or arms[0]
+    if first not in arms or len(arms) != 2:
+        sys.exit(f"the key's models: {', '.join(arms)}; --first is one of two")
+    tally = defaultdict(Counter)
+    for p in pairs.values():
+        (va, ka), (vb, kb) = p["A"], p["B"]
+        v = va if va == vb else ""
+        what = (ka["arm"] if v == "A" else kb["arm"] if v == "B" else v or "not chosen yet")
+        for group in ("all", f"{ka['lang']} {ka['turn']}", ka["lang"]):
+            tally[group][what] += 1
+
+    def wilson(k: int, n: int) -> str:
+        if not n:
+            return "-"
+        z, ph = 1.96, k / n
+        c = (ph + z * z / (2 * n)) / (1 + z * z / n)
+        h = z * math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+        return f"{ph:.0%} ({c - h:.0%} to {c + h:.0%})"
+    other = next(a for a in arms if a != first)
+    print(f"{'':14}{first:>10}{other:>10}{'both good':>11}{'both bad':>10}{'not yet':>9}   {first}'s share of the choices")
+    for group in ["all", "ja", "en"] + sorted(g for g in tally if " " in g):
+        t = tally[group]
+        print(f"{group:14}{t[first]:>10}{t[other]:>10}{t['both good']:>11}{t['both bad']:>10}{t['not chosen yet']:>9}   "
+              + wilson(t[first], t[first] + t[other]))
+
+
+PREMARK = "marked by Gemini"  # its own mark, kept apart from CHOICE, which the artist can change
+
+
+def cmd_premark(args):
+    """Round 9: mark the pairs on a pairs sheet that need no artist, from the Decisions API's answers
+    (--scores). A reply's score is the lower of makes_sense and addresses. A reply under --bad is clearly
+    not good: against one of --good or more, at least --margin above it, the other is marked better, and
+    two such replies are marked both bad (dpo leaves those out). Every other pair is left for the artist,
+    and rate.py opens on them. A pair already marked is not touched."""
+    path = ROOT / args.sheet
+    rows = list(csv.DictReader(open(path, encoding="utf-8-sig")))
+    key = {k["item"]: k for k in csv.DictReader(open(path.with_name(path.stem + "-key.csv"), encoding="utf-8-sig"))}
+    scores = {}
+    for k, v in json.loads((ROOT / args.scores).read_text(encoding="utf-8")).items():
+        lang, q, hist, sample, reply = k.split("|", 4)
+        scores[lang, q, hist, sample, reply.strip()] = min(v[:2])
+    pairs, count = defaultdict(dict), Counter()
+    for r in rows:
+        k = key[r["item"]]
+        r.setdefault(PREMARK, "")
+        pairs[k["pair"]][k["position"]] = (r, scores[k["lang"], r["question"], r["history"] or "[]", k["sample"], r["reply"]])
+    for p in pairs.values():
+        (a, x), (b, y) = p["A"], p["B"]
+        if a[CHOICE].strip() or b[CHOICE].strip():
+            count["already marked"] += 1
+            continue
+        hi, lo = max(x, y), min(x, y)
+        v = "both bad" if hi < args.bad else \
+            ("A" if x > y else "B") if lo < args.bad and hi >= args.good and hi - lo >= args.margin else ""
+        for r in (a, b):
+            r[CHOICE] = r[PREMARK] = v
+        lang, turn = (key[a["item"]][c] for c in ("lang", "turn"))
+        count[{"": "left for the artist", "both bad": "both bad"}.get(v, "one better"), lang, turn] += 1
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    os.replace(tmp, path)
+    for k, v in sorted(count.items(), key=str):
+        print(k if isinstance(k, str) else " ".join(k), v)
+
+
+def cmd_dpo(args):
+    """Round 9: the artist's choices on each --sheet (pairs' columns), with its key, as DPO pairs: the chosen
+    reply and the other, each an exchange in the instruct model's chat format under its setting's
+    identity, as kto writes them. Left out: both good, both bad, a pair not chosen yet, one whose
+    chosen reply fails the filters as they are now, and any on an eval or test question. --held-out of
+    the conversations, by their first question, are kept back to check the training on. Writes
+    data-dpo/train.jsonl and valid.jsonl, a pair a line."""
+    from mlx_lm.utils import load_tokenizer
+
+    tok = load_tokenizer(Path(args.chat_tokenizer or args.instruct).expanduser())
+    unseen = {q["q"] for split in ("eval", "test") for q in questions(split)}
+    if args.key and len(args.key) != len(args.sheet):
+        sys.exit("--key: one for each --sheet, in the same order")
+    pairs = defaultdict(dict)  # (which sheet, its pair's number): two sheets number their pairs alike
+    for s, name in enumerate(args.sheet):
+        path = ROOT / name
+        key_path = ROOT / args.key[s] if args.key else path.with_name(path.stem + "-key.csv")
+        sheet = {r["item"]: r for r in csv.DictReader(open(path, encoding="utf-8-sig"))}
+        key = list(csv.DictReader(open(key_path, encoding="utf-8-sig")))
+        if {k["item"] for k in key} != set(sheet):
+            sys.exit(f"{name}: the sheet and its key do not list the same items")
+        for k in key:
+            pairs[s, int(k["pair"])][k["position"]] = (sheet[k["item"]], k)
+    left, found, seen = Counter(), [], set()
+    for (s, n), p in sorted(pairs.items()):
+        (a, ka), (b, kb) = p["A"], p["B"]
+        va, vb = a[CHOICE].strip(), b[CHOICE].strip()
+        history = json.loads(a["history"]) if a.get("history") else []
+        first = history[0]["content"] if history else a["question"]
+        if va != vb:
+            left["the two rows disagree" if va and vb else "not chosen yet"] += 1
+        elif va in ("both good", "both bad"):
+            left[va] += 1
+        elif not va:
+            left["not chosen yet"] += 1
+        elif first in unseen:
+            left["an eval or test question"] += 1
+        else:
+            win, lose = (a, b) if va == "A" else (b, a)
+            if named(win["reply"], ka["lang"]) or not keeps(win["reply"], ka["lang"]):
+                left["chosen, failing the filters"] += 1
+                continue
+            same = (a["question"], json.dumps(history, ensure_ascii=False), frozenset((a["reply"], b["reply"])))
+            if same in seen:
+                left["on an earlier sheet too"] += 1
+                continue
+            seen.add(same)
+            found.append({"lang": ka["lang"], "q": a["question"], "history": history, "setting": ka["setting"],
+                          "chosen": win["reply"], "rejected": lose["reply"], "first": first,
+                          "pair": f"{Path(args.sheet[s]).stem}:{n}",
+                          "judge": "gemini" if a.get(PREMARK) == va else "artist",
+                          "notes": " | ".join(x for x in (a.get("notes", ""), b.get("notes", "")) if x.strip())})
+    rng = random.Random(args.seed)
+    firsts = sorted({(m["lang"], m["first"]) for m in found})
+    rng.shuffle(firsts)
+    held = set(firsts[:round(args.held_out * len(firsts))])
+
+    def exchange(m: dict, reply: str) -> tuple[str, str]:
+        text = tok.apply_chat_template([*m["history"], {"role": "user", "content": m["q"]},
+                                        {"role": "assistant", "content": reply}],
+                                       tokenize=False, model_identity=SETTINGS[m["setting"]][m["lang"]])
+        i = text.rfind(reply)
+        if i <= 0:
+            sys.exit(f"reply not found in its exchange: {reply[:60]}")
+        return text[:i], text
+
+    d = OUT / "data-dpo"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, part in (("train", [m for m in found if (m["lang"], m["first"]) not in held]),
+                       ("valid", [m for m in found if (m["lang"], m["first"]) in held])):
+        rng.shuffle(part)
+        with open(d / f"{name}.jsonl", "w", encoding="utf-8") as f:
+            for m in part:
+                prompt, chosen = exchange(m, m["chosen"])
+                prompt_r, rejected = exchange(m, m["rejected"])
+                if prompt != prompt_r:
+                    sys.exit(f"pair {m['pair']}: the two replies' prompts differ")
+                f.write(json.dumps({"prompt": prompt, "chosen": chosen, "rejected": rejected, "lang": m["lang"],
+                                    "turn": "second" if m["history"] else "first", "setting": m["setting"],
+                                    "pair": m["pair"], "judge": m["judge"], "notes": m["notes"]}, ensure_ascii=False) + "\n")
+        print(f"{name}: {len(part)} pairs; " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(
+            (m["lang"], "second" if m["history"] else "first") for m in part).items()))
+            + "; judged by " + ", ".join(f"{k} {v}" for k, v in sorted(Counter(m["judge"] for m in part).items())))
+    print(f"held out: {len(held)} of {len(firsts)} conversations, by their first question")
+    print("left out: " + (", ".join(f"{k} {v}" for k, v in left.most_common()) or "none"))
+    print(f"wrote {d}/train.jsonl and valid.jsonl; then: python tools/cloud.py --run RUN build --dpo {os.path.relpath(d, ROOT)}")
 
 
 # --- train --------------------------------------------------------------------------------
@@ -924,22 +1223,55 @@ def cmd_train(args):
 
 # --- sample and sheet ---------------------------------------------------------------------
 
+def is_repeat(reply: str, history: list[dict] | None = None) -> str | None:
+    """Detect degenerate repetition in a generated reply: 'loop' for an intra-reply
+    phrase loop, or 'repeat' if a second turn repeats the god's previous reply verbatim
+    or near-verbatim."""
+    s = reply.strip()
+    if re.search(r"(.{3,40}?)\1{2,}", s):
+        return "loop"
+    for length in (12, 8, 6):
+        if len(s) < length:
+            continue
+        top, count = Counter(s[i:i + length] for i in range(len(s) - length + 1)).most_common(1)[0]
+        if count >= 3 and (length >= 10 or len(re.findall(r"[\u3040-\u30ff\u3400-\u9fff]", top)) >= 4):
+            return "loop"
+    clauses = [p.strip() for p in re.split(r"[。、.,;:\n!?]+", s) if len(p.strip()) >= 5]
+    if clauses and Counter(clauses).most_common(1)[0][1] >= 3:
+        return "loop"
+    if history:
+        prev = next((m["content"].strip() for m in reversed(history) if m.get("role") == "assistant"), "")
+        if prev:
+            if s == prev:
+                return "repeat"
+            if len(s) >= 16 and len(prev) >= 16:
+                g1 = {s[i:i + 4] for i in range(len(s) - 3)}
+                g2 = {prev[i:i + 4] for i in range(len(prev) - 3)}
+                if len(g1 & g2) / max(1, min(len(g1), len(g2))) >= 0.8:
+                    return "repeat"
+    return None
+
+
 def cmd_sample(args):
     from mlx_lm import generate, load
-    from mlx_lm.sample_utils import make_sampler
+    from mlx_lm.sample_utils import make_logits_processors, make_sampler
 
     if args.stern and args.arm == "base":
         sys.exit("--stern needs an instruct arm: the base arm has no identity")
     model, tok = load(str(Path(args.model).expanduser()),
                       adapter_path=str(Path(args.adapter).expanduser()) if args.adapter else None)
-    sampler = make_sampler(temp=args.temp, top_p=0.95)
+    rep_penalty = args.repetition_penalty if args.repetition_penalty is not None else (1.08 if args.anti_repeat else None)
+    logits_processors = make_logits_processors(
+        repetition_penalty=rep_penalty,
+        repetition_context_size=args.repetition_context,
+    ) if rep_penalty else None
     random.seed(args.seed)
     import mlx.core as mx
     mx.random.seed(args.seed)
     OUT.mkdir(parents=True, exist_ok=True)
     # round 5: the god's second turn in fixed conversations (followups on eval replies), not first replies
     asked = [json.loads(l) for l in open(ROOT / args.followups, encoding="utf-8")] if args.followups \
-        else questions("eval")
+        else questions(args.split)
     if args.followups and args.arm == "base":
         sys.exit("--followups needs an instruct arm: the base arm has no turns")
     if args.shinkyou and args.arm == "base":
@@ -955,13 +1287,27 @@ def cmd_sample(args):
             prompt = base_prompt(item["lang"], item["q"]) if args.arm == "base" \
                 else instruct_prompt(tok, item["lang"], heard, "stern" if args.stern else "", item.get("history"), told)
             for s in range(args.n):
-                out = generate(model, tok, prompt, max_tokens=args.max_tokens, sampler=sampler, verbose=False)
-                out = re.split(r"<\|(?:return|end|start)\|>|\n(?:参拝者|Seeker)[：:]|\n\n\n", out)[0].strip()
+                tries, hit, out = 0, None, ""
+                max_tries = args.max_retries if args.anti_repeat else 0
+                for attempt in range(max_tries + 1):
+                    sampler = make_sampler(temp=min(1.2, args.temp + 0.1 * attempt), top_p=0.95)
+                    raw = generate(model, tok, prompt, max_tokens=args.max_tokens, sampler=sampler,
+                                   logits_processors=logits_processors, verbose=False)
+                    out = re.split(r"<\|(?:return|end|start)\|>|\n(?:参拝者|Seeker)[：:]|\n\n\n", raw)[0].strip()
+                    tries = attempt
+                    hit = is_repeat(out, item.get("history")) if args.anti_repeat else None
+                    if not hit:
+                        break
+                extra = {"history": item["history"], "kind": item.get("kind")} if item.get("history") else {}
+                if tries:
+                    extra["retries"] = tries
+                if hit:
+                    extra["repeat"] = hit
                 f.write(json.dumps({"arm": arm, "lang": item["lang"],
                                     "qid": qi, "question": item["q"], "sample": s, "reply": out,
-                                    **({"history": item["history"], "kind": item.get("kind")} if item.get("history") else {})},
-                                   ensure_ascii=False) + "\n")
-                print(f"[{arm} {qi}.{s}] {out[:80]!r}", flush=True)
+                                    **extra}, ensure_ascii=False) + "\n")
+                tag = f" [retry={tries}{f' {hit}' if hit else ''}]" if tries or hit else ""
+                print(f"[{arm} {qi}.{s}]{tag} {out[:80]!r}", flush=True)
 
 
 # short instructions of the kind shinkyou sends its model to steer a conversation, with the answer
@@ -2110,6 +2456,34 @@ def main():
     p.add_argument("--chat-tokenizer", help="where to load the chat format from, if not --instruct")
     p.add_argument("--held-out", type=float, default=0.1, help="share of conversations kept back (default %(default)s)")
     p.add_argument("--seed", type=int, default=0)
+    p = sub.add_parser("pairs", help="round 9: two replies to the same words, for the artist to choose between")
+    p.add_argument("--samples", required=True, help="sample --n 2's replies.jsonl")
+    p.add_argument("--first-ja", type=int, default=200, help="Japanese first turns (default %(default)s)")
+    p.add_argument("--first-en", type=int, default=50, help="English first turns (default %(default)s)")
+    p.add_argument("--scores", help="the Decisions API's answers for --samples: keep only pairs that both pass on "
+                                    "making sense and on addressing the seeker")
+    p.add_argument("--least", type=float, default=0.5, help="with --scores: the least p(yes) (default %(default)s)")
+    p.add_argument("--against", help="another model's replies (sample) to compare --samples' with, on a sheet of its own")
+    p.add_argument("--labels", help="with --against: names for the two, e.g. round9,round7 (default: the files' names)")
+    p.add_argument("--name", default="pairs", help="the sheet's name: NAME.csv and NAME-key.csv (default %(default)s)")
+    p.add_argument("--seed", type=int, default=9)
+    p = sub.add_parser("premark", help="round 9: mark the pairs with a clearly bad reply by the Decisions API's scores")
+    p.add_argument("--sheet", required=True)
+    p.add_argument("--scores", required=True, help="the Decisions API's answers for the sheet's replies")
+    p.add_argument("--bad", type=float, default=0.4, help="under this, clearly not good (default %(default)s)")
+    p.add_argument("--good", type=float, default=0.5, help="the least the better one needs (default %(default)s)")
+    p.add_argument("--margin", type=float, default=0.2, help="and the least it is above the other (default %(default)s)")
+    p = sub.add_parser("wins", help="round 9: how often the artist chose each model on a pairs --against sheet")
+    p.add_argument("--sheet", required=True)
+    p.add_argument("--key", help="its key (default: NAME-key.csv next to it)")
+    p.add_argument("--first", help="the model whose share is given (default: the first by name)")
+    p = sub.add_parser("dpo", help="round 9: the artist's choices between pairs, as DPO pairs")
+    p.add_argument("--sheet", required=True, nargs="+", help="the marked pairs.csv, or several such sheets")
+    p.add_argument("--key", nargs="+", help="each sheet's key (default: SHEET-key.csv next to it)")
+    p.add_argument("--instruct", default="~/models/llm-jp-4-8b-instruct-4bit", help="where the chat format is from")
+    p.add_argument("--chat-tokenizer", help="where to load the chat format from, if not --instruct")
+    p.add_argument("--held-out", type=float, default=0.1, help="share of conversations kept back (default %(default)s)")
+    p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("train")
     p.add_argument("config", help="a LoRA config written by data")
     p.add_argument("--save-every", type=int, default=50, help="iterations between resume points (even)")
@@ -2124,9 +2498,19 @@ def main():
                    help="round 5: under shinkyou's prompt, as the installation asks (arm NAME-shinkyou)")
     p.add_argument("--followups", help="round 5: answer the second turns of these conversations (see followups) "
                                        "instead of the eval questions")
+    p.add_argument("--split", default="eval", choices=["eval", "test"],
+                   help="whose questions: the eval set, or round 9's test set, never trained on (default %(default)s)")
     p.add_argument("--temp", type=float, default=0.7)
     p.add_argument("--max-tokens", type=int, default=200)
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--anti-repeat", action="store_true",
+                   help="apply repetition penalty (default 1.08) and resample on intra-reply loops or turn-1 repeats")
+    p.add_argument("--repetition-penalty", type=float,
+                   help="multiplicative repetition penalty (implies logits processor even without --anti-repeat)")
+    p.add_argument("--repetition-context", type=int, default=64,
+                   help="token window for --repetition-penalty (default %(default)s)")
+    p.add_argument("--max-retries", type=int, default=3,
+                   help="resamples per reply when --anti-repeat detects a loop or turn-1 repeat (default %(default)s)")
     p = sub.add_parser("checks")
     p.add_argument("--model", required=True, help="the instruct model")
     p.add_argument("--adapter")
@@ -2219,7 +2603,8 @@ def main():
     {"passages": cmd_passages, "match": cmd_match, "data": cmd_data, "train": cmd_train,
      "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet, "candidates": cmd_candidates,
      "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick, "followups": cmd_followups,
-     "curate": cmd_curate, "kto": cmd_kto}[args.cmd](args)
+     "curate": cmd_curate, "kto": cmd_kto, "pairs": cmd_pairs, "dpo": cmd_dpo,
+     "wins": cmd_wins, "premark": cmd_premark}[args.cmd](args)
 
 
 if __name__ == "__main__":

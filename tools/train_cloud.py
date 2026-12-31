@@ -44,6 +44,12 @@ batch's previous reply for z (cloud.py build --kto pairs them), summed log-proba
 AdamW. The reference's log-probabilities are computed once, before the first update. --heldout is
 checked at the start, middle and end: the mean reward of the kept and the dropped, and how well the
 reward tells them apart (AUC); the liturgy's validation loss is reported as before.
+
+With --dpo it trains by DPO (Direct Preference Optimization, Rafailov et al. 2023) on the artist's
+choices between two replies to the same words, again from --init-adapter, which is also the
+reference: a pair costs -log sigmoid(beta (reward of the chosen reply - reward of the other)), the
+rewards as in KTO, with the same eval mode, summed log-probabilities and AdamW. --heldout's pairs are
+checked at the start, middle and end (see dpo).
 """
 import argparse
 import json
@@ -254,6 +260,110 @@ def kto(args, model, params, valid, out: Path, device, run_info: dict):
     return updates
 
 
+# --- DPO ------------------------------------------------------------------------------------
+
+def dpo(args, model, params, valid, out: Path, device, run_info: dict):
+    """DPO on the artist's choices between two replies to the same words: the records come in pairs,
+    the chosen reply then the other (cloud.py build --dpo), and a pair costs -log sigmoid(beta (reward
+    of the chosen - reward of the other)), a reward being as in kto. The model stays in eval mode and
+    the reference's log-probabilities are computed once, as in kto. --heldout's pairs are checked at
+    the start, middle and end: how often the chosen reply's reward is the higher, by how much, and
+    how the chosen replies' own log-probability moves (DPO can lower it while it lowers the other's
+    more)."""
+    train, labels, _, batch = labelled(args.train, args.limit)
+    held, held_labels, _, _ = labelled(args.heldout, args.valid_limit) if args.heldout else ([], [], None, 0)
+    train, labels = train[:len(train) // 2 * 2], labels[:len(labels) // 2 * 2]
+    held, held_labels = held[:len(held) // 2 * 2], held_labels[:len(held_labels) // 2 * 2]
+    if batch % 2 or labels[0::2] != [True] * (len(labels) // 2) or any(labels[1::2]) \
+            or held_labels[0::2] != [True] * (len(held_labels) // 2) or any(held_labels[1::2]):
+        sys.exit("a DPO file holds pairs, the chosen reply then the other, and whole pairs an update")
+    if any(len(x) > args.max_seq for x, _ in train + held):
+        sys.exit(f"records longer than {args.max_seq} tokens: their replies would be cut")
+    model.eval()
+    tic = time.monotonic()
+    ref, ref_held = (logps(model, rows, args.max_seq, device) for rows in (train, held))
+    print(f"the reference's log-probabilities: {len(train)} replies, {len(held)} held out, "
+          f"in {time.monotonic() - tic:.0f} s", flush=True)
+
+    def prefers(found) -> float:  # how often the chosen reply is the likelier a token, so length does not decide
+        return mean([(a[0] / a[1]) > (b[0] / b[1]) for a, b in zip(found[0::2], found[1::2])])
+    print(f"the reference finds the chosen reply likelier a token in {prefers(ref):.1%} of the pairs (training)"
+          + (f", {prefers(ref_held):.1%} (held out)" if held else ""), flush=True)
+    pairs_per = batch // 2
+    print(f"{len(train) // 2} pairs, {pairs_per} an update; beta {args.beta}", flush=True)
+
+    updates = len(train) // batch
+    decay = max(1, updates - args.warmup)
+    lr_at = schedule(args.lr, args.warmup_init, args.warmup, decay, args.lr / 10)
+    opt = torch.optim.AdamW(params, lr=args.lr, weight_decay=0.0)
+    (out / "run.json").write_text(json.dumps({**run_info, "iters": len(train), "updates": updates, "decay": decay,
+                                              "batch": batch, "pairs": len(train) // 2}, indent=1))
+    log = open(out / "log.jsonl", "a", encoding="utf-8")
+    vals = {}
+
+    def evaluate(name: str, step: int):
+        tic = time.monotonic()
+        loss, per = validate(model, valid, args.max_seq, device)
+        model.eval()
+        now = logps(model, held, args.max_seq, device)
+        r = [a[0] - b[0] for a, b in zip(now, ref_held)]
+        margins = [c - o for c, o in zip(r[0::2], r[1::2])]
+        vals[name] = {"update": step, "val_loss": loss,
+                      "accuracy": mean([m > 0 for m in margins]) if step else float("nan"),
+                      "margin": mean(margins), "reward_chosen": mean(r[0::2]), "reward_rejected": mean(r[1::2]),
+                      "dpo_loss": mean([-F.logsigmoid(torch.tensor(args.beta * m)).item() for m in margins]),
+                      "chosen_logp_per_token_change": sum(r[0::2]) / max(1, sum(n for _, n in now[0::2]))}
+        if name == "end":
+            vals["pieces"] = per
+        (out / "valid.json").write_text(json.dumps(vals))
+        v = vals[name]
+        print(f"validation ({name}, update {step}): liturgy loss {loss:.3f}; held out: chosen's reward the higher in "
+              f"{v['accuracy']:.1%}, margin {v['margin']:+.2f} (chosen {v['reward_chosen']:+.2f}, other "
+              f"{v['reward_rejected']:+.2f}), loss {v['dpo_loss']:.3f}, the chosen replies "
+              f"{v['chosen_logp_per_token_change']:+.3f} log-probability a token; {time.monotonic() - tic:.0f} s",
+              flush=True)
+
+    evaluate("start", 0)
+    window = {"loss": [], "chosen": [], "rejected": [], "right": []}
+    start = time.monotonic()
+    for u in range(updates):
+        for i in range(u * batch, (u + 1) * batch, 2):
+            chosen = -loss_sum(model, *train[i], device)[0] - ref[i][0]
+            other = -loss_sum(model, *train[i + 1], device)[0] - ref[i + 1][0]
+            loss = -F.logsigmoid(args.beta * (chosen - other))
+            (loss / pairs_per).backward()
+            window["loss"].append(loss.item())
+            window["chosen"].append(chosen.item())
+            window["rejected"].append(other.item())
+            window["right"].append(chosen.item() > other.item())
+        lr = lr_at(u)
+        for g in opt.param_groups:
+            g["lr"] = lr
+        opt.step()
+        opt.zero_grad(set_to_none=True)
+        step = u + 1
+        if step % args.report == 0 or step == updates:
+            now = time.monotonic()
+            row = {"update": step, "loss": mean(window["loss"]), "reward_chosen": mean(window["chosen"]),
+                   "reward_rejected": mean(window["rejected"]), "accuracy": mean(window["right"]), "lr": lr,
+                   "elapsed_min": (now - start) / 60, "left_min": (now - start) / step * (updates - step) / 60,
+                   "peak_gb": torch.cuda.max_memory_allocated() / 2**30 if device.type == "cuda" else 0}
+            log.write(json.dumps(row) + "\n")
+            log.flush()
+            print(f"update {step}/{updates}: loss {row['loss']:.3f}, reward of the chosen {row['reward_chosen']:+.2f}, "
+                  f"of the other {row['reward_rejected']:+.2f}, chosen higher {row['accuracy']:.0%}, lr {lr:.2e}, "
+                  f"{row['peak_gb']:.1f} GB, {row['left_min']:.0f} min left", flush=True)
+            window = {k: [] for k in window}
+        if step % args.save_every == 0:
+            model.save_pretrained(out / "adapter-latest")
+        if step == updates // 2:
+            evaluate("mid", step)
+            model.save_pretrained(out / "adapter-mid")
+    evaluate("end", updates)
+    model.save_pretrained(out / "adapter")
+    return updates
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("train", help="train.npz from cloud.py build")
@@ -264,7 +374,7 @@ def main():
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--scale", type=float, default=20.0)
     ap.add_argument("--dropout", type=float, default=0.05)
-    ap.add_argument("--lr", type=float, help="default 3e-5, or 1e-5 with --kto")
+    ap.add_argument("--lr", type=float, help="default 3e-5, or 1e-5 with --kto or --dpo")
     ap.add_argument("--warmup", type=int, default=20, help="updates")
     ap.add_argument("--warmup-init", type=float, default=1e-7)
     ap.add_argument("--grad-accum", type=int, default=2)
@@ -279,15 +389,19 @@ def main():
     ap.add_argument("--init-adapter", help="a PEFT adapter folder to start from (a second stage), not a new LoRA")
     ap.add_argument("--kto", action="store_true", help="KTO on kept and dropped replies (train.npz from build --kto), "
                                                        "from --init-adapter, which is also the reference")
-    ap.add_argument("--heldout", help="with --kto: heldout.npz, the marked replies kept back to check on")
-    ap.add_argument("--beta", type=float, default=0.1, help="with --kto: KTO's beta (default %(default)s)")
+    ap.add_argument("--heldout", help="with --kto or --dpo: heldout.npz, the marked replies kept back to check on")
+    ap.add_argument("--dpo", action="store_true", help="DPO on the artist's choices between pairs (train.npz from "
+                                                       "build --dpo), from --init-adapter, which is also the reference")
+    ap.add_argument("--beta", type=float, default=0.1, help="with --kto or --dpo: its beta (default %(default)s)")
     ap.add_argument("--desirable-weight", type=float, default=1.0, help="with --kto: a kept reply's weight")
     ap.add_argument("--undesirable-weight", type=float, default=1.0, help="with --kto: a dropped reply's weight")
     args = ap.parse_args()
+    if args.kto and args.dpo:
+        sys.exit("--kto or --dpo, not both")
     if args.lr is None:
-        args.lr = 1e-5 if args.kto else 3e-5
-    if args.kto and not args.init_adapter:
-        sys.exit("--kto starts from a trained adapter (--init-adapter), which is also its reference")
+        args.lr = 1e-5 if args.kto or args.dpo else 3e-5
+    if (args.kto or args.dpo) and not args.init_adapter:
+        sys.exit("--kto and --dpo start from a trained adapter (--init-adapter), which is also the reference")
 
     import peft
     import transformers
@@ -304,7 +418,8 @@ def main():
 
     train = records(args.train, args.limit)
     valid = records(args.valid, args.valid_limit)
-    print(f"{len(train)} {'replies' if args.kto else 'records'} to train on, {len(valid)} validation pieces", flush=True)
+    print(f"{len(train)} {'replies' if args.kto or args.dpo else 'records'} to train on, {len(valid)} validation pieces",
+          flush=True)
 
     began = time.monotonic()
     # the concrete class, not an Auto one: the repository's own code (llmjp4_*.py) is never loaded
@@ -331,10 +446,10 @@ def main():
     dtypes = sorted({str(p.dtype) for p in params})
     print(f"loaded in {time.monotonic() - began:.0f} s; {len(params)} LoRA tensors, {n_params / 1e6:.3f}M "
           f"parameters ({', '.join(dtypes)})", flush=True)
-    if args.kto:
+    if args.kto or args.dpo:
         run_info = {**vars(args), "lora_tensors": len(params), "lora_parameters": n_params, "torch": torch.__version__,
                     "transformers": transformers.__version__, "peft": peft.__version__, "gpu": gpu}
-        updates = kto(args, model, params, valid, out, device, run_info)
+        updates = (dpo if args.dpo else kto)(args, model, params, valid, out, device, run_info)
         (out / "done.json").write_text(json.dumps({"updates": updates, "minutes": (time.monotonic() - began) / 60}))
         print(f"done: {updates} updates, {(time.monotonic() - began) / 60:.0f} min", flush=True)
         return

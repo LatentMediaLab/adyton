@@ -8,11 +8,18 @@
 The sheet is a CSV with item, question and reply columns, and one column for each rating, its scale
 in its name: "deity-like (1-5)" is rated 1 to 5, "voice (keep/drop)" is one of the words listed.
 The page shows each question with its replies side by side, in the sheet's order, so a blind sheet
-stays blind (no other column is shown). A second turn's conversation so far, in a history column (JSON
-chat messages, as pilot.py pick writes it), is shown above its question. Every rating is written straight back to the sheet, so you
-can stop and pick up later. Japanese text is shown with an English translation from
-translations.json next to the sheet; --translate writes missing ones with a local model: an MLX
-instruct model (a path; needs mlx-lm), or ollama:NAME for one served by Ollama.
+stays blind (no other column is shown). A column whose words include A and B, such as "better reply
+(A/B/both good/both bad)", is a choice between the replies on a screen (A is the first): it is asked
+once a screen, and the choice is written to every reply on it. A second turn's conversation so far,
+in a history column (JSON chat messages, as pilot.py pick writes it), is shown above its question.
+Every rating is written straight back to the sheet, so you can stop and pick up later. Japanese text
+is shown with an English translation from
+translations.json next to the sheet; --translate writes missing ones with a model: an MLX instruct
+model (a path; needs mlx-lm), ollama:NAME for one served by Ollama, or gemini:NAME through the Gemini
+API (the key in .env). Round 9 moved to gemini:gemini-flash-latest: on the 279 Japanese replies the
+artist had marked, the Decisions API's "makes sense" on its English followed the API's on the Japanese
+more closely than on qwen3:14b's (Spearman 0.73 against 0.65), and it wrote [?] in 33, Qwen in 188.
+--again redoes the translations another model made.
 
 Keys: 1-5 rate the highlighted row and move on (for keep/drop, 1 is keep and 2 is drop) · ↑ ↓ change
 row · ← → previous or next question · 0 clears · n writes a note (Esc to leave it) · t shows or
@@ -132,7 +139,23 @@ def ollama_chat(model: str, messages: list[dict], max_tokens: int = 400, **extra
 
 
 def translator(model: str):
-    """A function from Japanese to English, and the name to credit for it."""
+    """A function from Japanese to English, and the name to credit for it. gemini:MODEL is called
+    through the Gemini API (the key from .env, as tools/pilot.py reads it), several at a time; the
+    model's version, as the API reports it, is kept with each translation."""
+    if model.startswith("gemini:"):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import pilot  # noqa: E402  (the key, and retries when busy)
+        name, key, wait_turn = model.split(":", 1)[1], pilot.gemini_key(), pilot.pacer(0)
+
+        def ask(text: str) -> str:
+            found = pilot.gemini_post(f"https://generativelanguage.googleapis.com/v1beta/models/{name}:generateContent",
+                                      {"contents": [{"role": "user", "parts": [{"text": TRANSLATE + text}]}],
+                                       "generationConfig": {"temperature": 0.0}}, key, wait_turn)
+            ask.version = found.get("modelVersion", name)
+            parts = found.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+            return "".join(x.get("text", "") for x in parts if not x.get("thought")).strip()
+        ask.workers = 8
+        return ask, name
     if model.startswith("ollama:"):
         name = model.split(":", 1)[1]
         return (lambda text: ollama_chat(name, [{"role": "user", "content": TRANSLATE + text}])
@@ -153,23 +176,38 @@ def translator(model: str):
     return run, path.name
 
 
-def translate(sheet: Sheet, model: str):
-    """Write an English translation for every Japanese question and reply that lacks one."""
+def translate(sheet: Sheet, model: str, again: bool = False):
+    """Write an English translation for every Japanese question and reply that lacks one (with again,
+    also every one another model made)."""
     done = load_translations(sheet.path)
-    todo = list(dict.fromkeys(t for r in sheet.rows for t in texts(r) if JAPANESE.search(t) and t not in done))
+    name = model.split(":", 1)[1] if ":" in model and not Path(model).expanduser().exists() else Path(model).name
+    mine = f"{name} (machine)"
+    todo = list(dict.fromkeys(t for r in sheet.rows for t in texts(r) if JAPANESE.search(t)
+                              and (t not in done or again and done[t].get("by") != mine)))
     if not todo:
-        print("every Japanese text already has a translation")
+        print("every Japanese text already has a translation" + (f" by {name}" if again else ""))
         return
     run, name = translator(model)
-    failed = 0
-    for i, text in enumerate(todo, 1):
+
+    def attempt(text: str):
         try:  # one text the model cannot take (Ollama has refused a long loop) is left untranslated
-            en = run(text)
+            return run(text), None
         except Exception as e:
+            return None, e
+    workers = getattr(run, "workers", 1)
+    if workers > 1:
+        import concurrent.futures
+        pool = concurrent.futures.ThreadPoolExecutor(workers)
+        results = pool.map(attempt, todo)
+    else:
+        results = map(attempt, todo)
+    failed = 0
+    for i, (text, (en, e)) in enumerate(zip(todo, results), 1):
+        if e is not None:
             failed += 1
             print(f"{i}/{len(todo)}  {text[:30]} → not translated: {type(e).__name__}: {e}", flush=True)
             continue
-        done[text] = {"en": en, "by": f"{name} (machine)"}
+        done[text] = {"en": en, "by": f"{name} (machine)", **({"version": run.version} if hasattr(run, "version") else {})}
         translations_path(sheet.path).write_text(json.dumps(done, ensure_ascii=False, indent=1) + "\n",
                                                  encoding="utf-8")
         print(f"{i}/{len(todo)}  {text[:30]} → {done[text]['en'][:60]}", flush=True)
@@ -287,6 +325,8 @@ PAGE = r"""<!DOCTYPE html>
   .reply { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px;
            display: flex; flex-direction: column; gap: 10px; }
   .reply.rated { border-color: var(--done); }
+  .choice { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin-top: 16px; }
+  .choice.rated { border-color: var(--done); }
   .text { flex: 1; }
   .row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px;
          border: 2px solid transparent; cursor: pointer; }
@@ -381,7 +421,9 @@ const $ = (tag, attrs = {}, ...kids) => {
   for (const kid of kids) el.append(kid);
   return el;
 };
-const slots = () => groups[g].flatMap(r => D.ratings.map(c => [r, c]));
+// a column whose words include A and B is a choice between a screen's replies: asked once, on its first
+const isChoice = c => D.scales[c].includes("A") && D.scales[c].includes("B");
+const slots = () => groups[g].flatMap((r, i) => D.ratings.filter(c => i === 0 || !isChoice(c)).map(c => [r, c]));
 const rowDone = r => D.ratings.every(c => r.ratings[c]);
 const groupDone = gr => gr.every(rowDone);
 
@@ -433,7 +475,7 @@ function render() {
   gr.forEach((r, i) => {
     const card = $("div", { class: "reply" + (rowDone(r) ? " rated" : "") },
                    $("div", { class: "label" }, `Reply ${"ABCDEFGH"[i]} · item ${r.item}`), textBlock(r.reply));
-    for (const c of D.ratings) {
+    for (const c of D.ratings.filter(c => !isChoice(c))) {
       const key = Object.keys(HINTS).find(k => c.toLowerCase().includes(k));
       const vals = D.scales[c];
       const name = $("div", { class: "name" }, c.replace(/\s*\([^()]*\)\s*$/, ""));
@@ -457,6 +499,19 @@ function render() {
     replies.append(card);
   });
   main.append(replies);
+  for (const c of D.ratings.filter(isChoice)) {  // a choice between the replies, once for the screen
+    const r = gr[0], vals = D.scales[c];
+    const name = $("div", { class: "name" }, c.replace(/\s*\([^()]*\)\s*$/, ""),
+                   $("small", {}, "A and B are the replies above, left to right"));
+    const row = $("div", { class: "row" + (active[0] === r && active[1] === c ? " active" : "") }, name);
+    row.onclick = () => { cursor = slots().findIndex(s => s[0] === r && s[1] === c); render(); };
+    vals.forEach((v, i) => {
+      const b = $("button", { class: r.ratings[c] === v ? "on" : "", title: `key ${i + 1}` }, v);
+      b.onclick = e => { e.stopPropagation(); cursor = slots().findIndex(s => s[0] === r && s[1] === c); rate(v); };
+      row.append(b);
+    });
+    main.append($("div", { class: "choice" + (r.ratings[c] ? " rated" : "") }, row));
+  }
   const prev = $("button", {}, "← previous"), next = $("button", {}, "next →");
   prev.onclick = () => go(g - 1); next.onclick = () => go(g + 1);
   main.append($("nav", {}, prev, $("span", {}, groupDone(gr) ? "✓ rated" : ""), next));
@@ -491,8 +546,10 @@ function nextUnrated() {
 
 function rate(value) {
   const [r, c] = slots()[cursor];
-  r.ratings[c] = value;
-  save(r, c, value);
+  for (const x of isChoice(c) ? groups[g] : [r]) {  // a choice is written to every reply on the screen
+    x.ratings[c] = value;
+    save(x, c, value);
+  }
   const last = cursor === slots().length - 1;
   if (value && !last) cursor++;
   render();
@@ -552,7 +609,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("sheet", nargs="?", default=str(DEFAULT_SHEET), help="the CSV to rate (default: %(default)s)")
     ap.add_argument("--translate", metavar="MODEL",
-                    help="write missing English translations with this model (an MLX path, or ollama:NAME), then stop")
+                    help="write missing English translations with this model (an MLX path, ollama:NAME, or "
+                         "gemini:NAME through the Gemini API), then stop")
+    ap.add_argument("--again", action="store_true", help="with --translate: also redo those another model made")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true", help="print the address instead of opening it")
     args = ap.parse_args()
@@ -561,7 +620,7 @@ def main():
         sys.exit(f"no sheet at {path}")
     sheet = Sheet(path)
     if args.translate:
-        translate(sheet, args.translate)
+        translate(sheet, args.translate, args.again)
     else:
         serve(sheet, args.port, not args.no_browser)
 

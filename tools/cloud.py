@@ -65,6 +65,7 @@ os.environ.setdefault("HF_HUB_DISABLE_EXPERIMENTAL_WARNING", "1")
 os.environ.setdefault("HF_XET_CLIENT_AC_MIN_DOWNLOAD_CONCURRENCY", "16")
 os.environ.setdefault("HF_XET_CLIENT_AC_INITIAL_DOWNLOAD_CONCURRENCY", "16")
 TRAIN_SCRIPT = ROOT / "tools" / "train_cloud.py"
+MERGE_SCRIPT = ROOT / "tools" / "merge_cloud.py"
 MODEL = "llm-jp/llm-jp-4-8b-instruct"
 REVISION = "098f2b2cf33021eba19a6d3582aa3d071ccc0aff"  # the repository's commit on 26 December 2026
 FOUR_BIT = Path("~/models/llm-jp-4-8b-instruct-4bit").expanduser()
@@ -135,8 +136,12 @@ def cmd_build(args):
         return found
 
     mix = ROOT / args.mix
+    if args.kto and args.dpo:
+        sys.exit("--kto or --dpo, not both")
     if args.kto:
         return build_kto(args, tokenized, mix, tok_path, eos_name, eos)
+    if args.dpo:
+        return build_dpo(args, tokenized, mix, tok_path, eos_name, eos)
     liturgy = [json.loads(l) for l in open(mix / "train.jsonl", encoding="utf-8")]
     if args.liturgy is not None:
         liturgy = [liturgy[i] for i in sorted(np.random.default_rng(args.seed).choice(len(liturgy), args.liturgy, replace=False))]
@@ -249,6 +254,72 @@ def build_kto(args, tokenized, mix: Path, tok_path: Path, eos_name: str, eos: in
     print(f"wrote {OUT.relative_to(ROOT)}/train.npz, heldout.npz, valid.npz, meta.json")
 
 
+def build_dpo(args, tokenized, mix: Path, tok_path: Path, eos_name: str, eos: int):
+    """DPO: the pairs from pilot.py dpo, each as two records, the chosen reply then the other, labelled
+    1 and 0; whole pairs an update, the pairs shuffled each epoch."""
+    import numpy as np
+
+    d = ROOT / args.dpo
+    rows = [json.loads(l) for l in open(d / "train.jsonl", encoding="utf-8")]
+    held = [json.loads(l) for l in open(d / "valid.jsonl", encoding="utf-8")]
+    if any(not {"prompt", "chosen", "rejected"} <= set(r) for r in rows + held):
+        sys.exit(f"{d}: every pair needs a prompt, a chosen and a rejected exchange (pilot.py dpo)")
+    if args.batch % 2:
+        sys.exit("--batch counts replies, two a pair: it must be even")
+
+    def both(rs):  # [(chosen ids, offset), (rejected ids, offset)] for each pair
+        c = tokenized([{"prompt": r["prompt"], "text": r["chosen"]} for r in rs])
+        o = tokenized([{"prompt": r["prompt"], "text": r["rejected"]} for r in rs])
+        for (x, k), (y, ky), r in zip(c, o, rs):
+            if x[:k] != y[:ky]:
+                sys.exit(f"pair {r.get('pair')}: the two replies' prompts tokenize differently")
+        return list(zip(c, o))
+
+    x_rows, x_held = both(rows), both(held)
+    per = args.batch // 2
+    rng = np.random.default_rng(args.seed)
+    train = []
+    for _ in range(args.epochs):  # whole updates only: the few pairs left over differ each epoch
+        order = rng.permutation(len(rows))
+        for i in order[:len(order) // per * per]:
+            (c, o) = x_rows[i]
+            train += [(*c, 1), (*o, 0)]
+    held_t = [r for (c, o) in x_held for r in ((*c, 1), (*o, 0))]
+    valid_t = tokenized([json.loads(l) for l in open(mix / "valid.jsonl", encoding="utf-8")])
+    too_long = sum(len(x) > args.max_seq for x, _, _ in train + held_t)
+    if too_long:
+        sys.exit(f"{too_long} records longer than {args.max_seq} tokens: their replies would be cut")
+
+    def arrays(rows):
+        lens = np.array([len(r[0]) for r in rows], dtype=np.int32)
+        return {"ids": np.concatenate([np.asarray(r[0], dtype=np.int32) for r in rows]),
+                "starts": np.concatenate([[0], np.cumsum(lens)[:-1]]).astype(np.int64),
+                "lens": lens, "offsets": np.array([r[1] for r in rows], dtype=np.int32)}
+
+    OUT.mkdir(parents=True, exist_ok=True)
+    np.savez(OUT / "train.npz", **arrays(train), labels=np.array([r[2] for r in train], dtype=np.int8),
+             batch=np.array(args.batch))
+    np.savez(OUT / "heldout.npz", **arrays(held_t), labels=np.array([r[2] for r in held_t], dtype=np.int8),
+             batch=np.array(args.batch))
+    np.savez(OUT / "valid.npz", **arrays(valid_t), kinds=np.zeros(len(valid_t), dtype=np.int8))
+    meta = {
+        "built": datetime.now(timezone.utc).isoformat(timespec="seconds"), "mode": "dpo", "model": MODEL,
+        "revision": REVISION, "tokenizer": str(tok_path / "tokenizer.json"),
+        "tokenizer_sha256": sha256(tok_path / "tokenizer.json"), "eos": [eos_name, eos], "dpo": args.dpo,
+        "mix": args.mix, "batch": args.batch, "epochs": args.epochs, "seed": args.seed, "max_seq": args.max_seq,
+        "records": len(train), "pairs": len(train) // 2, "pairs_once": len(rows), "updates": len(train) // args.batch,
+        "heldout_pairs": len(held), "valid": len(valid_t),
+        "train_sha256": sha256(OUT / "train.npz"), "valid_sha256": sha256(OUT / "valid.npz"),
+        "heldout_sha256": sha256(OUT / "heldout.npz"),
+    }
+    (OUT / "meta.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    print(f"{len(train) // 2} pairs ({len(rows)} x {args.epochs} epochs, {per} pairs an update): "
+          f"{len(train) // args.batch} updates")
+    print(f"held out: {len(held)} pairs; {len(valid_t)} liturgy validation pieces")
+    print(f"longest record {max(len(x) for x, _, _ in train + held_t)} tokens")
+    print(f"wrote {OUT.relative_to(ROOT)}/train.npz, heldout.npz, valid.npz, meta.json")
+
+
 # --- launch, status ----------------------------------------------------------------------
 
 def jobs(folder: Path | None = None) -> list[dict]:
@@ -257,7 +328,9 @@ def jobs(folder: Path | None = None) -> list[dict]:
 
 
 def the_job(args) -> dict:
-    found = [j for j in jobs() if not args.job or j["id"] == args.job]
+    merges = OUT / "merges.jsonl"  # a merge job (cmd_merge) is found by --job
+    extra = [json.loads(l) for l in open(merges, encoding="utf-8")] if args.job and merges.exists() else []
+    found = [j for j in jobs() + extra if not args.job or j["id"] == args.job]
     if not found:
         sys.exit("no job launched yet" if not args.job else f"no job {args.job} in {OUT / 'jobs.jsonl'}")
     return found[-1]
@@ -265,36 +338,37 @@ def the_job(args) -> dict:
 
 def cmd_launch(args):
     meta = json.loads((OUT / "meta.json").read_text(encoding="utf-8"))
-    kto = meta.get("mode") == "kto"
-    for name in ("train", "valid") + (("heldout",) if kto else ()):
+    mode = meta.get("mode")  # None (a training run), "kto" or "dpo"
+    for name in ("train", "valid") + (("heldout",) if mode else ()):
         if sha256(OUT / f"{name}.npz") != meta[f"{name}_sha256"]:
             sys.exit(f"{name}.npz has changed since build: run build again")
-    if kto and not args.init:
-        sys.exit("a KTO run starts from an adapter, its reference: --init RUN (e.g. round5)")
+    if mode and not args.init:
+        sys.exit(f"a {mode.upper()} run starts from an adapter, its reference: --init RUN (e.g. round5)")
     flavor = args.flavor
     timeout = args.timeout or ("30m" if args.test else "3h")
     script_args = [str(OUT / "train.npz"), str(OUT / "valid.npz"), "--out", "/data/out",
                    "--model", MODEL, "--revision", meta["revision"]]
-    if kto:
-        script_args += ["--kto", "--heldout", str(OUT / "heldout.npz")]
-    for flag in ("lr", "beta"):
+    if mode:
+        script_args += [f"--{mode}", "--heldout", str(OUT / "heldout.npz")]
+    for flag in ("lr", "beta", "warmup"):
         if getattr(args, flag) is not None:
-            if flag == "beta" and not kto:
-                sys.exit("--beta is KTO's")
+            if flag == "beta" and not mode:
+                sys.exit("--beta is KTO's or DPO's")
             script_args += [f"--{flag}", str(getattr(args, flag))]
     if args.test:
         script_args += ["--limit", str(args.test), "--valid-limit", "8", "--report", "2", "--save-every", "10"]
     volumes, init = [], None
-    if args.init:  # a second stage: the adapter of RUN's last full job, read-only at /init
+    if args.init:  # a second stage: an adapter of RUN's last full job (--init-which), read-only at /init
         from huggingface_hub import Volume
         done = [j for j in jobs(ROOT / "pilot" / "out" / args.init) if not j["test"]]
         if not done:
             sys.exit(f"--init {args.init}: no full job in pilot/out/{args.init}/jobs.jsonl")
         init = done[-1]
+        sub = "adapter" if args.init_which == "end" else f"adapter-{args.init_which}"
         volumes = [Volume(type="bucket", source=init["bucket"], mount_path="/init",
-                          path=f"{init['folder']}/out/adapter", read_only=True)]
+                          path=f"{init['folder']}/out/{sub}", read_only=True)]
         script_args += ["--init-adapter", "/init"]
-        print(f"starting from {args.init}'s adapter (job {init['id']})")
+        print(f"starting from {args.init}'s {sub}/ (job {init['id']})")
     hours = int(re.fullmatch(r"(\d+)([mh])", timeout)[1]) / (60 if timeout.endswith("m") else 1)
     print(f"{flavor} at ${PRICE.get(flavor, float('nan')):.2f} an hour, stopped after {timeout} "
           f"(at most ${PRICE.get(flavor, float('nan')) * hours:.2f})")
@@ -308,7 +382,8 @@ def cmd_launch(args):
     vol = next(v for v in job.volumes or [] if v.mount_path == "/data")
     row = {"id": job.id, "url": job.url, "flavor": flavor, "timeout": timeout, "test": bool(args.test),
            "bucket": vol.source, "folder": vol.path, "build": meta["built"],
-           "init": {"run": args.init, "job": init["id"]} if init else None,
+           "init": {"run": args.init, "job": init["id"], "which": args.init_which} if init else None,
+           "mode": mode,
            "launched": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     with open(OUT / "jobs.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
@@ -320,7 +395,8 @@ def cmd_status(args):
     j = the_job(args)
     api = hub()
     info = api.inspect_job(job_id=j["id"])
-    print(f"{j['id']} ({'test' if j['test'] else 'full run'}, {j['flavor']}): {info.status.stage}"
+    kind = "merge" if "repo" in j else "test" if j["test"] else "full run"
+    print(f"{j['id']} ({kind}, {j['flavor']}): {info.status.stage}"
           + (f" - {info.status.message}" if info.status.message else ""))
     if info.started_at:
         end = info.finished_at or datetime.now(timezone.utc)
@@ -389,6 +465,10 @@ def cmd_fetch(args):
     if (dest / "valid.json").exists():
         v = json.loads((dest / "valid.json").read_text())
         print("  validation: " + ", ".join(f"{k} {x['val_loss']:.3f}" for k, x in v.items() if k != "pieces"))
+        if "accuracy" in v.get("end", {}):
+            print("  held out (DPO): " + ", ".join(
+                f"{k} chosen higher {x['accuracy']:.1%}, margin {x['margin']:+.2f}, chosen "
+                f"{x['chosen_logp_per_token_change']:+.3f} a token" for k, x in v.items() if k != "pieces"))
         if "auc" in v.get("end", {}):
             print("  held out (KTO): " + ", ".join(
                 f"{k} AUC {x['auc']:.3f}, kept {x['reward_kept']:+.2f}, dropped {x['reward_dropped']:+.2f}"
@@ -437,6 +517,81 @@ def cmd_check(args):
               + (f", {v['start']['val_loss']:.3f} without (all pieces)" if n == len(pieces) else ""))
 
 
+def merge_tests() -> list[dict]:
+    """The merge job's test prompts: two training questions written by Gemini in each language and one
+    second turn in each, under the default and the stern identity, as the works' tokenizer (the 4-bit
+    copy's) writes them, with their token ids."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from pilot import SETTINGS
+    from mlx_lm.utils import load_tokenizer
+    tok = load_tokenizer(FOUR_BIT)
+    lines = (ROOT / "pilot" / "questions.tsv").read_text(encoding="utf-8").splitlines()
+    start = next(i for i, l in enumerate(lines) if l.startswith("# Written by Gemini"))
+    firsts = {"ja": [], "en": []}
+    for l in lines[start:]:
+        if l.strip() and not l.startswith("#"):
+            lang, split, _, q = l.split("\t")
+            if split == "train" and len(firsts[lang]) < 2:
+                firsts[lang].append([{"role": "user", "content": q}])
+    seconds = {}
+    for r in map(json.loads, open(ROOT / "pilot" / "out" / "round5-turn2" / "followups.jsonl", encoding="utf-8")):
+        if r.get("setting", "") == "" and r["lang"] not in seconds:
+            seconds[r["lang"]] = [*r["history"], {"role": "user", "content": r["q"]}]
+    tests = []
+    for lang in ("ja", "en"):
+        for n, messages in enumerate([*firsts[lang], seconds[lang]]):
+            for setting in ("", "stern"):
+                identity = SETTINGS[setting][lang]
+                text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True,
+                                               model_identity=identity) + "<|channel|>final<|message|>"
+                tests.append({"name": f"{lang}-{n}-{setting or 'default'}", "messages": messages,
+                              "identity": identity, "text": text, "ids": tok.encode(text)})
+    return tests
+
+
+def cmd_merge(args):
+    """The adapter of this run's last full job (its midpoint's with --which mid) merged into the base
+    model in a job (tools/merge_cloud.py), checked, and uploaded to --repo, a private model repository
+    (created private if missing; never one that is public). Nothing is made public here."""
+    done = [j for j in jobs() if not j["test"]]
+    if not done:
+        sys.exit(f"no full job in {OUT}/jobs.jsonl")
+    src = done[-1]
+    meta = json.loads((OUT / "meta.json").read_text(encoding="utf-8"))
+    tests = merge_tests()
+    path = OUT / "merge-tests.json"
+    path.write_text(json.dumps(tests, ensure_ascii=False, indent=1), encoding="utf-8")
+    adapter = "adapter-mid" if args.which == "mid" else "adapter"
+    print(f"merging {OUT.name}'s {adapter} (job {src['id']}) into {MODEL} at {meta['revision'][:8]}, "
+          f"for {args.repo}; {len(tests)} test prompts")
+    hours = int(re.fullmatch(r"(\d+)([mh])", args.timeout)[1]) / (60 if args.timeout.endswith("m") else 1)
+    print(f"{args.flavor} at ${PRICE.get(args.flavor, float('nan')):.2f} an hour, stopped after {args.timeout} "
+          f"(at most ${PRICE.get(args.flavor, float('nan')) * hours:.2f})")
+    script_args = [str(path), "--adapter", "/adapter", "--model", MODEL, "--revision", meta["revision"],
+                   "--repo", args.repo, "--out", "/data/out"]
+    if args.dry_run:
+        print("would run: uv run merge_cloud.py " + " ".join(script_args))
+        return
+    api = hub()
+    from huggingface_hub import Volume
+    api.create_repo(args.repo, repo_type="model", private=True, exist_ok=True)
+    if not api.model_info(args.repo).private:
+        sys.exit(f"{args.repo} is public: the merge goes only to a private repository")
+    volumes = [Volume(type="bucket", source=src["bucket"], mount_path="/adapter",
+                      path=f"{src['folder']}/out/{adapter}", read_only=True)]
+    job = api.run_uv_job(str(MERGE_SCRIPT), script_args=script_args, flavor=args.flavor, timeout=args.timeout,
+                         secrets={"HF_TOKEN": api.token}, name=f"adyton-merge-{OUT.name}",
+                         labels={"project": "adyton"}, volumes=volumes)
+    vol = next(v for v in job.volumes or [] if v.mount_path == "/data")
+    row = {"id": job.id, "url": job.url, "flavor": args.flavor, "timeout": args.timeout, "source": src["id"],
+           "adapter": adapter, "repo": args.repo, "bucket": vol.source, "folder": vol.path,
+           "launched": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    with open(OUT / "merges.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(row) + "\n")
+    print(f"launched {job.id} (merge {OUT.name}): {job.url}")
+    print(f"its log: python tools/cloud.py --run {OUT.name} status --job {job.id}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--run", default="full", help="the run's folder under pilot/out/ (default %(default)s)")
@@ -451,17 +606,22 @@ def main():
     p.add_argument("--max-seq", type=int, default=1024)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--kto", metavar="DIR", help="KTO: the labelled replies from pilot.py kto (DIR/train.jsonl, valid.jsonl)")
-    p.add_argument("--batch", type=int, default=8, help="with --kto: replies an update (default %(default)s)")
-    p.add_argument("--epochs", type=int, default=1, help="with --kto: passes over the replies (default %(default)s)")
+    p.add_argument("--dpo", metavar="DIR", help="DPO: the artist's choices from pilot.py dpo (DIR/train.jsonl, valid.jsonl)")
+    p.add_argument("--batch", type=int, default=8,
+                   help="with --kto or --dpo: replies an update, two a pair for DPO (default %(default)s)")
+    p.add_argument("--epochs", type=int, default=1, help="with --kto or --dpo: passes over the data (default %(default)s)")
     p = sub.add_parser("launch")
     p.add_argument("--init", metavar="RUN", help="start from RUN's adapter (e.g. full): a second stage")
+    p.add_argument("--init-which", default="end", choices=["end", "mid"],
+                   help="with --init: its final adapter or the one from half way (default %(default)s)")
     p.add_argument("--test", type=int, nargs="?", const=40, metavar="N",
                    help="a short job on the first N records (default 40) and 8 validation pieces")
     p.add_argument("--flavor", default="a100-large", help="the GPU (default %(default)s: A100 80 GB)")
     p.add_argument("--timeout", help="e.g. 30m or 3h (default 30m for --test, 3h for the full run)")
     p.add_argument("--dry-run", action="store_true", help="say what would run, and launch nothing")
     p.add_argument("--lr", type=float, help="the learning rate (default train_cloud.py's: 3e-5, or 1e-5 for KTO)")
-    p.add_argument("--beta", type=float, help="KTO's beta (default train_cloud.py's: 0.1)")
+    p.add_argument("--beta", type=float, help="KTO's or DPO's beta (default train_cloud.py's: 0.1)")
+    p.add_argument("--warmup", type=int, help="updates of warmup (default train_cloud.py's: 20)")
     for name in ("status", "fetch", "check"):
         p = sub.add_parser(name)
         p.add_argument("--job", help="a job id from pilot/out/RUN/jobs.jsonl (default: the last launched)")
@@ -472,11 +632,17 @@ def main():
         if name == "check":
             p.add_argument("--which", default="end", choices=["end", "mid", "latest"])
             p.add_argument("--pieces", type=int, default=158, help="validation pieces (default: all %(default)s)")
+    p = sub.add_parser("merge")
+    p.add_argument("--repo", required=True, help="the private model repository to upload the merged model to")
+    p.add_argument("--which", default="mid", choices=["mid", "end"], help="the adapter (default %(default)s)")
+    p.add_argument("--flavor", default="a100-large")
+    p.add_argument("--timeout", default="1h")
+    p.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     global OUT
     OUT = ROOT / "pilot" / "out" / args.run
     {"build": cmd_build, "launch": cmd_launch, "status": cmd_status, "fetch": cmd_fetch,
-     "check": cmd_check}[args.cmd](args)
+     "check": cmd_check, "merge": cmd_merge}[args.cmd](args)
 
 
 if __name__ == "__main__":
