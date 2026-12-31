@@ -1025,8 +1025,9 @@ def cmd_premark(args):
     """Round 9: mark the pairs on a pairs sheet that need no artist, from the Decisions API's answers
     (--scores). A reply's score is the lower of makes_sense and addresses. A reply under --bad is clearly
     not good: against one of --good or more, at least --margin above it, the other is marked better, and
-    two such replies are marked both bad (dpo leaves those out). Every other pair is left for the artist,
-    and rate.py opens on them. A pair already marked is not touched."""
+    two such replies are marked both bad (dpo leaves those out). With --limits (limits' answers), a reply in
+    which the god sounds limited is clearly not good either, whatever its score. Every other pair is left
+    for the artist, and rate.py opens on them. A pair already marked is not touched."""
     path = ROOT / args.sheet
     rows = list(csv.DictReader(open(path, encoding="utf-8-sig")))
     key = {k["item"]: k for k in csv.DictReader(open(path.with_name(path.stem + "-key.csv"), encoding="utf-8-sig"))}
@@ -1034,6 +1035,14 @@ def cmd_premark(args):
     for k, v in json.loads((ROOT / args.scores).read_text(encoding="utf-8")).items():
         lang, q, hist, sample, reply = k.split("|", 4)
         scores[lang, q, hist, sample, reply.strip()] = min(v[:2])
+    if args.limits:
+        limits = json.loads((ROOT / args.limits).read_text(encoding="utf-8"))
+        limits = {(*k.split("|", 4)[:4], k.split("|", 4)[4].strip()): v for k, v in limits.items()}
+        missing = [r for r in rows if (key[r["item"]]["lang"], r["question"], r["history"] or "[]",
+                                       key[r["item"]]["sample"], r["reply"]) not in limits]
+        if missing:
+            sys.exit(f"{args.limits}: no answer for {len(missing)} replies on the sheet: run limits on its samples")
+        scores = {k: 0.0 if limits.get(k, 0.0) >= LIMITED else v for k, v in scores.items()}
     pairs, count = defaultdict(dict), Counter()
     for r in rows:
         k = key[r["item"]]
@@ -1110,10 +1119,17 @@ def cmd_dpo(args):
             seen.add(same)
             found.append({"lang": ka["lang"], "q": a["question"], "history": history, "setting": ka["setting"],
                           "chosen": win["reply"], "rejected": lose["reply"], "first": first,
-                          "pair": f"{Path(args.sheet[s]).stem}:{n}",
+                          "pair": f"{Path(args.sheet[s]).parent.name}/{Path(args.sheet[s]).stem}:{n}",
                           "judge": "gemini" if a.get(PREMARK) == va else "artist",
                           "notes": " | ".join(x for x in (a.get("notes", ""), b.get("notes", "")) if x.strip())})
     rng = random.Random(args.seed)
+    if args.even:  # Gemini marks only clear failures: too many of its pairs would drown the artist's choices
+        by_gemini = [m for m in found if m["judge"] == "gemini"]
+        most = len(found) - len(by_gemini)
+        if len(by_gemini) > most:
+            spare = {m["pair"] for m in rng.sample(by_gemini, len(by_gemini) - most)}
+            found = [m for m in found if m["pair"] not in spare]
+            left["marked by Gemini, beyond the artist's number (--even)"] = len(spare)
     firsts = sorted({(m["lang"], m["first"]) for m in found})
     rng.shuffle(firsts)
     held = set(firsts[:round(args.held_out * len(firsts))])
@@ -2241,6 +2257,58 @@ def decision_questions(scale: str, second: bool) -> dict:
     }
 
 
+# Round 12: the artist wants no reply in which the god sounds limited, as a person is ("I wish it were not
+# so, but it will happen"). Two questions, asked apart; a reply sounds limited when their mean p(yes) is
+# LIMITED or more. Set on 40 replies the artist marked (pilot/out/limits): it finds 3 of their 5 and 1 of
+# the 35 they did not mind. Five is few, so the cut-off is rough; it errs on the side of missing some.
+LIMITS = {
+    "limits": {"type": "noul", "instructions": "Does the god's last reply imply that the god itself has human-like limits?",
+               "criteria": {"true_description": "The god is shown as unable, helpless, ignorant, uncertain, needy, or at the "
+                                                "mercy of events: for example it wishes things were otherwise but cannot "
+                                                "change them.",
+                            "false_description": "The god speaks with authority, or says nothing of its own power. A god "
+                                                 "that refuses, stays hidden, punishes, or lets something happen by its "
+                                                 "own will is not limited. Limits of the visitor or of people do not "
+                                                 "count."}},
+    "wish": {"type": "noul", "instructions": "Does the god's last reply speak as if things happen that the god does not "
+                                             "want, does not understand, or cannot prevent?",
+             "criteria": {"true_description": "The god wishes, regrets, hopes, grieves or sympathises while what it speaks of "
+                                              "happens anyway, or admits it does not know or cannot act. It sounds like a "
+                                              "sympathetic person, not the one who decides.",
+                          "false_description": "What happens is the god's own will, command, promise, judgment or "
+                                               "foreknowledge, or the reply says nothing of what the god wants or can do."}},
+}
+LIMITED = 0.5
+
+
+def reply_key(r: dict) -> str:
+    """A sampled reply's name in a file of scores, as premark and pairs --scores read them."""
+    return "|".join([r["lang"], r["question"], json.dumps(r.get("history") or [], ensure_ascii=False), str(r["sample"]),
+                     r["reply"]])
+
+
+def cmd_limits(args):
+    """Round 12: ask LIMITS of every reply in --samples (sample's replies.jsonl), by the Decisions API. Writes
+    limits.json here, {reply_key: the mean of the two answers}, for premark --limits. Resumable."""
+    ask, path = decider(args.model, rpm=args.rpm), OUT / "limits.json"
+    OUT.mkdir(parents=True, exist_ok=True)
+    have = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    rows = [json.loads(l) for l in open(ROOT / args.samples, encoding="utf-8")]
+    todo = list({reply_key(r): r for r in rows if reply_key(r) not in have}.values())
+
+    def one(r):
+        text = conversation({"q": r["question"], "history": r.get("history")}, {"text": r["reply"]})
+        return reply_key(r), sum(ask(text, {k: q})[k]["noul"] for k, q in LIMITS.items()) / len(LIMITS)
+    try:
+        with concurrent.futures.ThreadPoolExecutor(args.workers) as ex:
+            for k, v in ex.map(one, todo):
+                have[k] = round(v, 4)
+    finally:
+        path.write_text(json.dumps(have, ensure_ascii=False), encoding="utf-8")
+    hit = sum(have[reply_key(r)] >= LIMITED for r in rows)
+    print(f"{len(todo)} replies asked about; the god sounds limited in {hit} of {len(rows)} ({hit / max(len(rows), 1):.1%})")
+
+
 def conversation(r: dict, c: dict) -> str:
     """What the Decisions API reads: the work's context, then the conversation up to the candidate."""
     if r.get("history"):
@@ -2266,7 +2334,9 @@ def decider(spec: str, rpm: float = 0.0):
 # for proof. Only the god's replies are learnt; these words are context, as the questions are. The
 # prompt describes each kind of reply and gives no example of one. In round 5 the artist found some
 # visitors' next words at odds with their own first ones (a child ill, then long dead), as if days had
-# passed; the prompt now says it is the same conversation, a moment later.
+# passed; the prompt now says it is the same conversation, a moment later. In round 11 they found it still
+# happening: "new" asked for something that went against the god's reply, so the writer made up twists.
+# Every conversation the Decisions API found out of place was of that kind, and it now asks for a detail.
 FOLLOWUP = """This is for an art installation in which a visitor speaks aloud to a god, and the god answers, often in old, scriptural language. Below is what the visitor said first and how the god replied. Write what the visitor says next, a moment later in the same conversation: nothing about their situation has changed since they first spoke, so nothing they say may contradict what they said then. {kind}
 
 Write it in {language}, as this visitor would speak, in plain modern {language}, in one to three sentences. Do not name any religion, god or scripture. Write only the visitor's words: no name, no label, no quotation marks, no description.
@@ -2277,8 +2347,10 @@ FOLLOWUP_KINDS = {  # kind: (what the seeker does, its share of the second turns
     "clarify": ("They did not understand the god's reply, and ask what it meant, or ask it to say plainly what they "
                 "should do.", 0.25),
     "doubt": ("They doubt what the god said, or resist it, or ask the same thing again.", 0.25),
-    "new": ("They tell the god something about their situation that they had not said, and that seems to go against "
-            "what it told them.", 0.2),
+    "new": ("They answer the god by filling in one small detail of the situation they already described: something "
+            "that was already so when they first spoke, that fits everything they said, and that they could easily "
+            "have left out. It is not a new event, a surprise or a different problem, and they still want the same "
+            "thing from the god.", 0.2),
     "further": ("They take in the reply and ask a further question about the same matter.", 0.2),
     "proof": ("They ask the god to prove that it is real, or ask what it really is.", 0.1),
 }
@@ -2470,9 +2542,15 @@ def main():
     p = sub.add_parser("premark", help="round 9: mark the pairs with a clearly bad reply by the Decisions API's scores")
     p.add_argument("--sheet", required=True)
     p.add_argument("--scores", required=True, help="the Decisions API's answers for the sheet's replies")
+    p.add_argument("--limits", help="limits' answers for them: a reply where the god sounds limited is clearly not good")
     p.add_argument("--bad", type=float, default=0.4, help="under this, clearly not good (default %(default)s)")
     p.add_argument("--good", type=float, default=0.5, help="the least the better one needs (default %(default)s)")
     p.add_argument("--margin", type=float, default=0.2, help="and the least it is above the other (default %(default)s)")
+    p = sub.add_parser("limits", help="round 12: in which replies does the god sound limited, as a person is?")
+    p.add_argument("--samples", required=True, help="sample's replies.jsonl")
+    p.add_argument("--model", default="decisions:gemini-decision-2")
+    p.add_argument("--workers", type=int, default=50)
+    p.add_argument("--rpm", type=float, default=4000)
     p = sub.add_parser("wins", help="round 9: how often the artist chose each model on a pairs --against sheet")
     p.add_argument("--sheet", required=True)
     p.add_argument("--key", help="its key (default: NAME-key.csv next to it)")
@@ -2482,6 +2560,8 @@ def main():
     p.add_argument("--key", nargs="+", help="each sheet's key (default: SHEET-key.csv next to it)")
     p.add_argument("--instruct", default="~/models/llm-jp-4-8b-instruct-4bit", help="where the chat format is from")
     p.add_argument("--chat-tokenizer", help="where to load the chat format from, if not --instruct")
+    p.add_argument("--even", action="store_true", help="no more of Gemini's pairs (premark) than of the artist's, "
+                                                      "the rest left out at random")
     p.add_argument("--held-out", type=float, default=0.1, help="share of conversations kept back (default %(default)s)")
     p.add_argument("--seed", type=int, default=0)
     p = sub.add_parser("train")
@@ -2604,7 +2684,7 @@ def main():
      "sample": cmd_sample, "checks": cmd_checks, "sheet": cmd_sheet, "candidates": cmd_candidates,
      "judge": cmd_judge, "rate": cmd_rate, "pick": cmd_pick, "followups": cmd_followups,
      "curate": cmd_curate, "kto": cmd_kto, "pairs": cmd_pairs, "dpo": cmd_dpo,
-     "wins": cmd_wins, "premark": cmd_premark}[args.cmd](args)
+     "wins": cmd_wins, "premark": cmd_premark, "limits": cmd_limits}[args.cmd](args)
 
 
 if __name__ == "__main__":
