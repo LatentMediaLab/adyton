@@ -17,7 +17,9 @@ launches it.
    Python code (llmjp4_tokenizer.py, llmjp4_harmony.py) is neither downloaded nor run.
 2. The adapter (mounted read-only at --adapter) is loaded on it with PEFT, and the logits of the test
    prompts are kept (TESTS: their text and token ids, made on the Mac by the tokenizer the works use).
-   Then the adapter is merged into the weights (merge_and_unload), and the logits are taken again.
+   Then the adapter is merged into the weights (merge_and_unload) in float32, rounded once to bfloat16,
+   and the logits are taken again. The unmerged model is also run in float32, to tell how much of any
+   difference is only bfloat16's rounding.
 3. The merged weights are saved in bfloat16, with the base's tokenizer files. tokenizer_config.json
    loses its auto_map (the pointer to the base's code, which is left out) and names the standard fast
    tokenizer instead; generation_config.json also stops at <|end|>, as the works do.
@@ -64,26 +66,48 @@ base = Path(snapshot_download(args.model, revision=args.revision, allow_patterns
 assert not list(base.glob("*.py")), "the base's code was downloaded"
 log("base downloaded")
 
-model = AutoModelForCausalLM.from_pretrained(base, dtype=torch.bfloat16, device_map="cuda")
-model = PeftModel.from_pretrained(model, args.adapter)
-model.eval()
+def adapted(dtype):
+    m = AutoModelForCausalLM.from_pretrained(base, dtype=dtype, device_map="cuda")
+    return PeftModel.from_pretrained(m, args.adapter).eval()
 
 @torch.no_grad()
 def logits(m, ids):
     return m(torch.tensor([ids], device="cuda")).logits[0].float()
 
+model = adapted(torch.bfloat16)
 before, plain = [], []
 for t in tests:
     before.append(logits(model, t["ids"]))
     with model.disable_adapter():
         plain.append(logits(model, t["ids"]))
+del model
+torch.cuda.empty_cache()
+model = adapted(torch.float32)
+exact = [logits(model, t["ids"]) for t in tests]  # the unmerged model, hardly rounded
 merged = model.merge_and_unload()
+for p in merged.parameters():  # the weights only: the rotary embedding's buffers stay in float32, as when loaded
+    p.data = p.data.to(torch.bfloat16)
+merged.config.dtype = torch.bfloat16
 after = [logits(merged, t["ids"]) for t in tests]
+
+def same(xs, ys):
+    return sum((x.argmax(-1) == y.argmax(-1)).sum().item() for x, y in zip(xs, ys)) / sum(len(t["ids"]) for t in tests)
 diff = max((a - b).abs().max().item() for a, b in zip(before, after))
-agree = sum((a.argmax(-1) == b.argmax(-1)).sum().item() for a, b in zip(before, after)) / sum(len(t["ids"]) for t in tests)
+agree = same(before, after)
 moved = sum((a - p).abs().mean().item() for a, p in zip(before, plain)) / len(tests)
 result["merge"] = {"max_logit_difference": round(diff, 4), "same_next_token": round(agree, 4),
                    "mean_logit_change_from_the_adapter": round(moved, 4)}
+margins = []  # where the two differ: how far apart the unmerged model's two likeliest tokens were (float32)
+for a, b, e in zip(before, after, exact):
+    top = e.topk(2, dim=-1).values
+    margins += (top[:, 0] - top[:, 1])[a.argmax(-1) != b.argmax(-1)].tolist()
+error = lambda xs: round(sum((x - e).abs().mean().item() for x, e in zip(xs, exact)) / len(tests), 4)
+result["rounding"] = {"unmerged_same_next_token_as_float32": round(same(before, exact), 4),
+                      "merged_same_next_token_as_float32": round(same(after, exact), 4),
+                      "unmerged_mean_logit_error": error(before), "merged_mean_logit_error": error(after),
+                      "changed_tokens": len(margins), "largest_margin_changed": round(max(margins, default=0), 4),
+                      "last_token_same": sum((a[-1].argmax() == b[-1].argmax()).item() for a, b in zip(before, after))}
+log("rounding:", result["rounding"])
 log("merge:", result["merge"])
 
 D = Path("/tmp/merged")
@@ -99,7 +123,7 @@ gc["eos_token_id"] = [2, 11]  # <|return|>, and <|end|>
 (D / "generation_config.json").write_text(json.dumps(gc, indent=2) + "\n", encoding="utf-8")
 result["files"] = sorted(p.name for p in D.iterdir())
 log("saved:", result["files"])
-del model, merged
+del model, merged, exact
 torch.cuda.empty_cache()
 
 tok = AutoTokenizer.from_pretrained(D)
@@ -120,7 +144,14 @@ for i, t in enumerate(tests):
     new = gen[0, inputs.input_ids.shape[1]:]
     replies.append({"name": t["name"], "reply": tok.decode(new, skip_special_tokens=True).strip(),
                     "tokens": len(new), "stopped": new[-1].item() in (2, 11)})
-checks["the merge keeps the next-token choices (>= 98%)"] = agree >= 0.98
+# Until round 11 this was ">= 98% the same next token", but bfloat16 alone changes more than that after round 13:
+# the unmerged model agrees with itself in float32 97.3% of the time. So the merge is held to bfloat16's own rounding.
+r = result["rounding"]
+checks["the merge is as near to float32 as the unmerged model is (mean logit error within 10%)"] = \
+    r["merged_mean_logit_error"] <= 1.1 * r["unmerged_mean_logit_error"]
+checks["and keeps its next-token choices as well (within 1 point, and >= 95% the same)"] = \
+    r["merged_same_next_token_as_float32"] >= r["unmerged_same_next_token_as_float32"] - 0.01 and agree >= 0.95
+checks["only near-ties change (the two likeliest within 1 logit)"] = r["largest_margin_changed"] < 1
 checks["every reply stops by itself, with words"] = all(r["stopped"] and r["reply"] for r in replies)
 result["checks"], result["replies"] = checks, replies
 for r in replies:
