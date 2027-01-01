@@ -231,11 +231,15 @@ def p_yes(asked: list[tuple[str, str]]) -> list[float]:
     return (yes / (yes + no)).tolist()
 
 
+THOUGHTS = 5  # of 69 hidden goodbyes, one thought found about 64 and three found 67; on the page three still missed some
+
+
 def goodbye(question: str, now: str) -> bool:
-    """Whether the words are a hidden goodbye. The reader thinks it over three times, and one yes is enough, as is a thought
-    that does not end: a goodbye that reaches the live god may be blessed by it. (It found 67 of 69 so, and about 64 by one.)"""
+    """Whether the words are a hidden goodbye. The reader thinks it over THOUGHTS times, and one yes is enough, as is a
+    thought that does not end: a goodbye that reaches the live god may be blessed by it."""
     inputs = ask([(question, now)], think=True)
-    out = reader.generate(**inputs, max_new_tokens=600, do_sample=True, temperature=0.7, top_p=0.95, num_return_sequences=3)
+    out = reader.generate(**inputs, max_new_tokens=600, do_sample=True, temperature=0.7, top_p=0.95,
+                          num_return_sequences=THOUGHTS)
     thoughts = reader_tokenizer.batch_decode(out[:, inputs.input_ids.shape[1]:], skip_special_tokens=True)
     return any("LIFE" not in t.partition("</think>")[2] for t in thoughts)
 
