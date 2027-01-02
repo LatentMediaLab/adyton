@@ -98,6 +98,21 @@ url = "https://www.gutenberg.org/ebooks/62988"
 gutenberg = 62988
 
 start = '^Morning Prayer\.$'
+
+[[source]]
+id = "wisdom-sirach-douay"
+tradition = "Christianity"
+branch = "Roman Catholic"
+title = "The Book of Wisdom and Ecclesiasticus (Sirach)"
+by = "Richard Challoner (rev.), Douay-Rheims Bible"
+year = "1609–1610; rev. 1750"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Bible_(Douay-Rheims,_Challoner)/Wisdom_of_Solomon"
+notes = "Two wisdom books that the Catholic and Orthodox churches hold to be scripture, and that the Protestant churches set apart among the Apocrypha. In Ecclesiasticus 24 Wisdom speaks as \"I\" (\"I came out of the mouth of the most High\"). Both whole, in Challoner's revision of the Douay Old Testament; the Douay has no translator's prologue to Ecclesiasticus."
+cut = [['^Old Testament$', '^Chapter 1$']]   # Wikisource's list of the books of the Bible, after each book
+[source.wikisource]
+pages = ["Bible (Douay-Rheims, Challoner)/Wisdom of Solomon", "Bible (Douay-Rheims, Challoner)/Ecclesiasticus"]
+
 [[source]]
 id = "watts-hymns"
 tradition = "Christianity"
@@ -226,6 +241,20 @@ notes = "Read in the synagogue as the haftarah, and much of it God speaking as \
 [source.sefaria]
 titles = ["Isaiah", "Jeremiah", "Ezekiel", "Hosea", "Joel", "Amos", "Obadiah", "Jonah", "Micah", "Nahum",
           "Habakkuk", "Zephaniah", "Haggai", "Zechariah", "Malachi"]
+version = "The Holy Scriptures: A New Translation (JPS 1917)"
+
+[[source]]
+id = "job-jps-1917"
+tradition = "Judaism"
+branch = ""
+title = "Job (Iyov)"
+by = "Jewish Publication Society"
+year = "1917"
+license = "Public domain"
+url = "https://www.sefaria.org/Job"
+notes = "Scripture among the Writings (Ketuvim): Job's friends argue why the just suffer, and God answers from the whirlwind, speaking as \"I\" (chapters 38 to 41: \"Where wast thou when I laid the foundations of the earth?\"). The whole book, its prose prologue and epilogue included."
+[source.sefaria]
+titles = ["Job"]
 version = "The Holy Scriptures: A New Translation (JPS 1917)"
 
 [[source]]
@@ -1426,6 +1455,39 @@ pages = ["詩四篇・三十一篇・九十一篇 (日本聖公会訳)", "詩二
 batch_pages = 7
 
 [[source]]
+id = "ja-wisdom-sirach-1934"
+language = "ja"
+tradition = "Christianity"
+branch = "Anglican"
+title = "ソロモンの智慧・ベン・シラの智慧 (Wisdom of Solomon and Sirach), 旧約聖書続篇"
+by = "旧約聖書続篇翻訳委員 (tr.); 聖公会出版社"
+year = "1934"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/旧約聖書続篇"
+notes = "The same two books as the English (Douay-Rheims), in the Japanese Anglican church's translation of the Apocrypha, from the church of the corpus's Japanese prayer book. Published under the translation committee's name, so its term in Japan ended 50 years after publication, in 1984; the National Diet Library marks it public domain (PDM, pid 1209337). Verse numbers are left out, and so is the translator's prologue to Sirach, as in the English."
+drop = ['^\d+\s*']
+[source.wikisource]
+pages = ["ソロモンの智慧 第一章", "ソロモンの智慧 第二章", "ソロモンの智慧 第三章", "ソロモンの智慧 第四章",
+         "ソロモンの智慧 第五章", "ソロモンの智慧 第六章", "ソロモンの智慧 第七章", "ソロモンの智慧 第八章",
+         "ソロモンの智慧 第九章", "ソロモンの智慧 第十章", "ソロモンの智慧 第十一章", "ソロモンの智慧 第十二章",
+         "ソロモンの智慧 第十三章", "ソロモンの智慧 第十四章", "ソロモンの智慧 第十五章", "ソロモンの智慧 第十六章",
+         "ソロモンの智慧 第十七章", "ソロモンの智慧 第十八章", "ソロモンの智慧 第十九章", "ベン・シラの智慧 第一章",
+         "ベン・シラの智慧 第二章", "ベン・シラの智慧 第三章", "ベン・シラの智慧 第四章", "ベン・シラの智慧 第五章",
+         "ベン・シラの智慧 第六章", "ベン・シラの智慧 第七章", "ベン・シラの智慧 第八章", "ベン・シラの智慧 第九章",
+         "ベン・シラの智慧 第十章", "ベン・シラの智慧 第十一章", "ベン・シラの智慧 第十二章", "ベン・シラの智慧 第十三章",
+         "ベン・シラの智慧 第十四章", "ベン・シラの智慧 第十五章", "ベン・シラの智慧 第十六章", "ベン・シラの智慧 第十七章",
+         "ベン・シラの智慧 第十八章", "ベン・シラの智慧 第十九章", "ベン・シラの智慧 第二十章", "ベン・シラの智慧 第二十一章",
+         "ベン・シラの智慧 第二十二章", "ベン・シラの智慧 第二十三章", "ベン・シラの智慧 第二十四章", "ベン・シラの智慧 第二十五章",
+         "ベン・シラの智慧 第二十六章", "ベン・シラの智慧 第二十七章", "ベン・シラの智慧 第二十八章", "ベン・シラの智慧 第二十九章",
+         "ベン・シラの智慧 第三十章", "ベン・シラの智慧 第三十一章", "ベン・シラの智慧 第三十二章", "ベン・シラの智慧 第三十三章",
+         "ベン・シラの智慧 第三十四章", "ベン・シラの智慧 第三十五章", "ベン・シラの智慧 第三十六章", "ベン・シラの智慧 第三十七章",
+         "ベン・シラの智慧 第三十八章", "ベン・シラの智慧 第三十九章", "ベン・シラの智慧 第四十章", "ベン・シラの智慧 第四十一章",
+         "ベン・シラの智慧 第四十二章", "ベン・シラの智慧 第四十三章", "ベン・シラの智慧 第四十四章", "ベン・シラの智慧 第四十五章",
+         "ベン・シラの智慧 第四十六章", "ベン・シラの智慧 第四十七章", "ベン・シラの智慧 第四十八章", "ベン・シラの智慧 第四十九章",
+         "ベン・シラの智慧 第五十章", "ベン・シラの智慧 第五十一章"]
+batch_pages = 10
+
+[[source]]
 id = "ja-lords-prayer"
 language = "ja"
 tradition = "Christianity"
@@ -1474,6 +1536,22 @@ replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
 pages = ["イザヤ書 (文語訳)", "ヱレミヤ記(文語訳)", "エゼキエル書(文語訳)", "ホセア書(文語訳)", "ヨエル書(文語訳)",
          "アモス書(文語訳)", "オバデヤ書 (文語訳)", "ヨナ書(文語訳)", "ミカ書(文語訳)", "ナホム書 (文語訳)",
          "ハバクク書 (文語訳)", "ゼパニヤ書 (文語訳)", "ハガイ書 (文語訳)", "ゼカリヤ書 (文語訳)", "マラキ書 (文語訳)"]
+
+[[source]]
+id = "ja-job-meiji"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant"
+title = "ヨブ記 (Job), 文語訳 Meiji version"
+by = "明治元訳 translation committee (J. C. Hepburn, S. R. Brown, G. F. Verbeck, 松山高吉 and others)"
+year = "1887"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/ヨブ記(文語訳)"
+notes = "The same book as the English Job (JPS 1917), in the Meiji Bible that gives the corpus its Psalms and Prophets; God answers from the whirlwind in chapters 38 to 41. The whole book. Checked for the modern 新共同訳 lines Wikisource mixed into Isaiah: none."
+drop = ['^\d+:\d+$', '^『?w:.*$']
+replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
+[source.wikisource]
+pages = ["ヨブ記(文語訳)"]
 
 [[source]]
 id = "ja-hymns"

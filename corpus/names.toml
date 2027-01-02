@@ -38,6 +38,8 @@ people = [
   "Jehudi",
   # flagged by the artist in the round 4 picks (December 2026)
   "Aranya",
+  # Job, Wisdom and Sirach (January 2027)
+  "Sirach", "Eliphaz", "Bildad", "Zophar", "Elihu",
 ]
 # names that are also ordinary words (a lot, a job): matched only with their capital
 cased = ["Lot", "Job", "Hud"]
@@ -49,7 +51,7 @@ religions = [
 scriptures = [
   "Koran", "Quran", "Qur'an", "Veda", "Vedas", "Vedic", "Upanishad", "Upanishads", "Gita", "Torah",
   "Gospel", "Bible", "Psalter", "Sutra", "Sutras", "Avesta", "Gathas", "Shastras", "Granth",
-  "Gai'wiio'", "Gai'wiio", "Bhagavad-gita",
+  "Gai'wiio'", "Gai'wiio", "Bhagavad-gita", "Ecclesiasticus", "Apocrypha",
 ]
 roles = [
   "Brahmin", "Brahmins", "Brahmana", "bhikkhu", "bhikkhus", "Sangha", "Levite", "Levites", "rabbi", "imam",
@@ -84,6 +86,8 @@ gods = [
   "婆伽梵", "閻魔", "夜摩",
   # Konkōkyō and Ōmoto (January 2027); not 金光 or 大本 alone, which are ordinary words (golden light, the foundation)
   "天地金乃神", "金乃神", "金神", "國常立", "国常立",
+  # Job, Wisdom and Sirach (January 2027)
+  "サタン",
 ]
 people = [
   "マホメット", "モハメッド", "ムハンマド", "モーゼ", "モーセ", "アブラハム", "ノア", "ダビデ", "マリア", "ザカリア",
@@ -92,6 +96,8 @@ people = [
   "ゾロアスター", "老子", "孔子", "親鸞", "法然", "蓮如", "金光大神", "出口直", "出口なお",
   "ファラオ", "アダム", "アプラハム", "イスマエル", "ヨナス", "ロット", "イブリス", "ヨセフ", "アアロン", "イサアク",
   "ヤコブ", "エリシア",
+  # Job, Wisdom and Sirach (January 2027), and names the English list already had
+  "ヨブ", "ソロモン", "シラ", "エリパズ", "ビルダデ", "ゾパル", "エリフ", "エリヤ", "ヒゼキヤ", "アロン",
 ]
 religions = [
   "佛教", "仏教", "佛法", "仏法", "回教", "イスラム", "基督教", "キリスト教", "耶蘇", "神道", "天理教", "道教",
