@@ -18,6 +18,11 @@
 #          from the first to the next match of the second), drop (regexes; the
 #          matched text is removed), filter (a named routine in tools/build.py),
 #          unwrap (false keeps hard line breaks), notes (shown in the README)
+#   founded: the year the text's religious movement began, given where it is
+#          1800 or later or near it. A movement founded in 1800 or later (the
+#          industrial age's) is looked at more closely: every passage is read
+#          by a model, and tools/mix.py leaves out the ones it marks
+#          (tools/scrutiny.py). A source without it is older, and taken whole
 
 # ---------------------------------------------------------------- Christianity
 
@@ -903,6 +908,7 @@ branch = "Longhouse"
 title = "The Code of Handsome Lake, the Seneca Prophet: the Gaiwiio as preached by Edward Cornplanter, and the Funeral Address"
 by = "Arthur C. Parker (ed.), New York State Museum Bulletin 163"
 year = "1913"
+founded = 1799
 license = "Public domain"
 url = "https://archive.org/details/codeofhandsomela01hand"
 urls = ["https://archive.org/download/codeofhandsomela01hand/codeofhandsomela01hand_djvu.xml"]
@@ -1048,6 +1054,7 @@ branch = ""
 title = "毎朝神拝詞記 (words for worshipping the gods each morning)"
 by = "平田篤胤 Hirata Atsutane (comp.); 平田鉄胤 Hirata Kanetane (rev.)"
 year = "early 19th c.; ed. 1881"
+founded = 1804
 license = "Public domain"
 url = "https://dl.ndl.go.jp/pid/816083"
 notes = "Hirata's prayers for household worship each morning, facing in turn the imperial palace, Ise, the great shrines, the gods of the house and the ancestors, with the directions for each. OCR from the National Diet Library of the 1881 edition, in man'yōgana-style kanji with kana directions; expect misread characters and stray reading glosses. The prefaces and afterword are left out, and two pages scanned twice are read once."
@@ -1068,6 +1075,7 @@ branch = "大社教 Izumo Taishakyō"
 title = "年中拝辞略 (prayers for the festivals of the year)"
 by = "金子有卿"
 year = "1885"
+founded = 1882
 license = "Public domain"
 url = "https://dl.ndl.go.jp/pid/815935"
 notes = "The norito for the state festivals of the year and for the festivals of the Izumo Taisha sect, most with a line on what the festival celebrates. OCR from the National Diet Library; expect misread kanji in the man'yōgana-style text."
@@ -1501,6 +1509,7 @@ branch = ""
 title = "みかぐらうた (Mikagura-uta, the service songs)"
 by = "中山みき Nakayama Miki"
 year = "1866–1882"
+founded = 1838
 license = "Public domain"
 url = "https://ja.wikisource.org/wiki/みかぐらうた"
 [source.wikisource]
@@ -1514,6 +1523,7 @@ branch = ""
 title = "教職必携 天理教祝詞文集 (Tenrikyo norito for officiants)"
 by = "交盛館編輯部 (ed.)"
 year = "1901"
+founded = 1838
 license = "Public domain"
 url = "https://dl.ndl.go.jp/pid/815878"
 notes = "Both volumes of prayers: festival, ground-breaking, funeral and memorial norito in the Shinto form Tenrikyo used while it was a recognised Shinto sect, among them a memorial prayer for the dead of the First Sino-Japanese War. The appendix on conducting the rites is left out. OCR from the National Diet Library; expect misread kanji."
@@ -1536,6 +1546,7 @@ branch = ""
 title = "おふでさき (Ofudesaki, the Tip of the Divine Writing-brush)"
 by = "中山みき Nakayama Miki; 天理教教義及史料集成部 (ed.)"
 year = "1869–1882; ed. 1929"
+founded = 1838
 license = "Public domain"
 url = "https://dl.ndl.go.jp/pid/1030406"
 notes = "The 1,711 waka in which God, as 神 and as 月日, speaks in the first person through Nakayama Miki, one to a line. OCR from the National Diet Library. Her dated notes (明治七年四月, 七十七才老女), the part numbers and about 20 waka the OCR read only in part are left out."
@@ -1555,6 +1566,7 @@ branch = ""
 title = "おさしづ (Osashizu, the Divine Directions), 明治19–40"
 by = "飯降伊蔵 Iburi Izō; 天理教同志会 (ed.), おさしづ全集"
 year = "1886–1907; ed. 1927–1928"
+founded = 1838
 license = "Public domain"
 url = "https://dl.ndl.go.jp/pid/1101507"
 notes = "God's answers, spoken through Iburi Izō, to the questions of believers, recorded as they were given, 1886–1907; 1900 (明治33) is not among the digitised volumes. Each answer is printed below a record of the occasion: the date, who asked and what. The records are left out, by their position on the page (see ndl_page_text in tools/build.py); a few that the OCR set out of place remain. OCR from the National Diet Library."
@@ -1612,6 +1624,7 @@ branch = ""
 title = "金光教教典: 神誡, 神訓, 金光教祖御理解 (Konkōkyō's precepts, instructions and the Founder's teachings)"
 by = "金光大神 Konkō Daijin; 金光教本部 (ed.)"
 year = "1859–1883; ed. 1928"
+founded = 1859
 license = "Public domain"
 url = "https://dl.ndl.go.jp/pid/1103656"
 notes = "The sayings of Konkō Daijin, in which he speaks for 天地金乃神, with the precepts and instructions gathered from his words. OCR from the National Diet Library, without punctuation, as the book is. The book sets each saying with a hanging indent, which the OCR breaks at every column: here each saying is one paragraph, and the maxims under each heading are one paragraph, with the 一 before each maxim where the OCR read it. The section numbers, the sections on women's bodies, childbirth and a bride's duties (85–88), and one instruction on childbirth are left out. 13 words this scan loses or misreads are corrected where the OCR of two other editions agrees (金光教祖御理解, 1913, pid 913736; 1925, pid 925430); their glyph variants, kana spellings and repeat marks are left as this edition's OCR has them."
@@ -1658,6 +1671,7 @@ branch = ""
 title = "大本神諭 天之巻 (Ōmoto Shin'yu, the divine revelations, the Heaven volume)"
 by = "出口なお Deguchi Nao; 大日本修斎会出版局 (ed.)"
 year = "1892–1918; ed. 1920"
+founded = 1892
 license = "Public domain"
 url = "https://dl.ndl.go.jp/pid/926075"
 notes = "The revelations written down by Deguchi Nao, in which the god 艮の金神 speaks in the first person: of the rebuilding of the world (立替へ立直し), and of Japan as the land of the gods above the other nations. Its share of the training mix is capped (MAX_SHARE in tools/mix.py). OCR from the National Diet Library; the ○ marks are the edition's own. 艮, which the OCR reads as 良, is corrected in the god's name; a few furigana read into the line are left out, as are the dates of the revelations. This volume contains the first volume of 1918 (pid 918784)."

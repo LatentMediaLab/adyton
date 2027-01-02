@@ -12,11 +12,13 @@ long OCR translations are over half of the Japanese. This draws a training set f
     (--source-alpha, default 0.5), so one long text does not stand for the whole tradition;
   - no text is repeated more than --cap times (default 5), so that small traditions are learnt
     rather than memorised. What a capped tradition cannot take goes to the others;
-  - --max-share TRADITION=FRACTION caps a tradition's share of its language's training tokens,
-    for a tradition that one very long text makes larger than the rest. What it cannot take goes
-    to the others, as with --cap. By default Tenrikyo, nine tenths of it the Osashizu, is held
-    to 11% of the Japanese, about the Qur'an's share, and Ōmoto to 3%, about its share of the
-    corpus (Tenrikyo=1 lifts a cap);
+  - no tradition has more than --ceiling (default 1.5) times an equal share of its language's
+    training tokens: with 14 Japanese traditions, 10.7%. One voice is not to outweigh the rest
+    however long its books are. What a tradition cannot take goes to the others, as with --cap.
+    --max-share TRADITION=FRACTION sets one tradition's ceiling apart from the rule;
+  - passages of the texts of movements founded in 1800 or later (`founded` in sources.toml) are
+    left out where a model marked them (tools/scrutiny.py: corpus/scrutiny.jsonl). The older
+    texts are taken whole. Until every chunk of such a text has been read, only --dry-run runs;
   - every training example begins with a tag line naming its tradition in the example's
     language, 【神道】 or 【Shinto】, except a fraction (--untagged, default 0.1) left bare, so the
     model also learns an unlabelled, blended voice. Tag a prompt the same way to steer it;
@@ -35,7 +37,7 @@ Output, for mlx-lm (`mlx_lm.lora --train --data mix ...`):
     python tools/mix.py                      # the default mix
     python tools/mix.py --dry-run            # print the allocation, write nothing
     python tools/mix.py --alpha 0 --cap 20 --out mix-equal
-    python tools/mix.py --max-share Tenrikyo=1 --dry-run   # Tenrikyo uncapped
+    python tools/mix.py --ceiling 2 --dry-run              # a looser ceiling
     python tools/mix.py --tokenizer ~/models/llm-jp-4-8b-instruct-4bit/tokenizer.json \
         --chunk-scores mix-full/chunk-scores.jsonl --out mix-full   # the full run's mix
 
@@ -62,17 +64,21 @@ import tomllib
 from collections import defaultdict
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python -I leaves the script's folder out
+import scrutiny  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 CORPUS = ROOT / "corpus"
 
 TOKENS_PER = {"en": 1.37, "ja": 0.83}  # per English word, per Japanese character
 
-# the Osashizu alone would make Tenrikyo the largest Japanese tradition in training (15%): one
-# religion's voice, in colloquial Meiji Yamato dialect. Held to about the Qur'an's share.
-# Ōmoto, one book of Deguchi Nao's revelations (January 2027), would have 7%, above Shinto and near
-# Buddhism, and much of it prophesies the world's rebuilding and Japan above the other nations.
-# Held to about its share of the corpus, so the balancing does not raise it.
-MAX_SHARE = ["Tenrikyo=0.11", "Omoto=0.03"]
+# The ceiling on any tradition, as a multiple of an equal share of its language (January 2027, the
+# artist's choice). It replaced two caps set by hand: Tenrikyo's 11% (the Osashizu alone would have
+# made it 15% of the Japanese, one religion's voice in colloquial Meiji Yamato dialect), which the rule
+# gives as 10.7%, and Ōmoto's 3%, which was about what its book says, not its size, and is now the
+# work of tools/scrutiny.py. In English it brings the four largest traditions down to 7.5% each.
+CEILING = 1.5
+MAX_SHARE = []  # TRADITION=FRACTION exceptions to the ceiling; none
 
 # OCR sources whose highest-scoring pieces are hard rather than noisy, so --drop-noisiest leaves
 # them whole: the Omoro Sōshi's (old Ryukyuan songs) were read and found clean (December 2026).
@@ -157,6 +163,46 @@ def drop_noisiest(chunks: list[dict], scores: dict, frac: float, ocr: set) -> li
         scored.sort(key=lambda c: scores[c["id"]], reverse=True)
         dropped.update(c["id"] for c in scored[:int(frac * len(scored))])
     return [c for c in chunks if c["id"] not in dropped]
+
+
+def leave_out(chunks: list[dict], texts: dict, read: dict, wanted: set, count) -> tuple[list[dict], dict, set]:
+    """The pieces of sources read closely (tools/scrutiny.py) with the passages the model marked taken
+    out, a piece left empty dropped; what was left out of each source; and the chunks not read yet, or
+    changed since they were (kept as they are, for --dry-run only). texts: each chunk's whole text."""
+    out, report, unread, where, cursor = [], {}, set(), {}, defaultdict(int)
+    for c in chunks:
+        parent = c.get("parent", c["id"])
+        if c["source"] not in wanted:
+            out.append(c)
+            continue
+        rec = read.get(parent)
+        if rec is None or rec["sha"] != c["sha"]:
+            unread.add(parent)
+            out.append(c)
+            continue
+        r = report.setdefault(c["source"], {"chunks": 0, "marked": 0, "tokens_left_out": 0,
+                                            "criteria": defaultdict(int)})
+        if parent not in where:
+            where[parent] = scrutiny.marked_spans(texts[parent], c["language"], rec)
+            r["chunks"] += 1
+            r["marked"] += len(rec["marked"])
+            for m in rec["marked"]:
+                r["criteria"][m["criterion"]] += 1
+        offset = texts[parent].find(c["text"], cursor[parent])  # pieces are in order, each a part of the text
+        if offset < 0:
+            sys.exit(f"{c['id']}: not found in its chunk's text")
+        cursor[parent] = offset + len(c["text"])
+        text, taken = scrutiny.cut(c["text"], offset, where[parent])
+        if taken:
+            n = count(text, c["language"]) if text else 0
+            r["tokens_left_out"] += c["n"] - n
+            c = {**c, "text": text, "n": n}
+        if c["text"]:
+            out.append(c)
+    for r in report.values():
+        r["criteria"] = dict(sorted(r["criteria"].items()))
+        r["tokens_left_out"] = round(r["tokens_left_out"])
+    return out, report, unread
 
 
 def split(c: dict, most: int, count) -> list[dict]:
@@ -256,9 +302,12 @@ def main() -> None:
     ap.add_argument("--cap", type=float, default=5.0, help="most times any text is repeated")
     ap.add_argument("--untagged", type=float, default=0.1, help="share of examples without a tag")
     ap.add_argument("--ocr-weight", type=float, default=1.0, help="multiplier on OCR sources' shares")
+    ap.add_argument("--ceiling", type=float, default=CEILING,
+                    help="most any tradition may have, as a multiple of an equal share of its language "
+                         "(default %(default)s)")
     ap.add_argument("--max-share", action="append", metavar="TRADITION=FRACTION",
-                    help="most of its language's training tokens a tradition may have "
-                         f"(repeatable; default {' '.join(MAX_SHARE)})")
+                    help="most of its language's training tokens one tradition may have, in place of the "
+                         "ceiling (repeatable; default none)")
     ap.add_argument("--chunk-scores", help="JSONL of {id, bpc} for every chunk")
     ap.add_argument("--drop-noisiest", type=float, default=0.15,
                     help="with --chunk-scores: share of each OCR source's chunks to drop")
@@ -285,6 +334,8 @@ def main() -> None:
         name, _, frac = item.rpartition("=")
         if not name or not 0 < float(frac) <= 1:
             sys.exit(f"--max-share wants TRADITION=FRACTION, such as Tenrikyo=0.11, not {item!r}")
+    if args.ceiling < 1:
+        sys.exit("--ceiling below 1 leaves part of the budget with nowhere to go")
         max_share[name] = float(frac)
     if args.keep_whole is None:
         args.keep_whole = KEEP_WHOLE
@@ -302,18 +353,30 @@ def main() -> None:
             r = json.loads(line)
             scores[r["id"]] = r["bpc"]
 
-    pools, valid, corpus_tokens = {}, [], {}
+    read, wanted = scrutiny.load(), scrutiny.scrutinised()
+    pools, valid, corpus_tokens, left_out, unread = {}, [], {}, {}, set()
     for lang in ("en", "ja"):
         chunks = [json.loads(l) for l in open(CORPUS / f"corpus.{lang}.jsonl", encoding="utf-8")]
         for c in chunks:
             c["n"] = count(c["text"], lang)
+            c["sha"] = scrutiny.digest(c["text"])
+        texts = {c["id"]: c["text"] for c in chunks}
         chunks = [p for c in chunks for p in split(c, args.max_tokens, count)]
         corpus_tokens[lang] = sum(c["n"] for c in chunks)
+        chunks, left_out[lang], not_read = leave_out(chunks, texts, read, wanted, count)
+        unread |= not_read
         if scores:
             chunks = drop_noisiest(chunks, scores, args.drop_noisiest, ocr - set(args.keep_whole))
         train, held = hold_out(chunks, args.valid, args.valid_min, args.valid_max, rng)
         pools[lang] = train
         valid += held
+
+    if unread:
+        msg = (f"{len(unread)} chunks of texts of movements founded in {scrutiny.SINCE} or later are not read yet "
+               "(or changed since): run tools/scrutiny.py")
+        if not args.dry_run:
+            sys.exit(msg)
+        print(f"warning: {msg}; this dry run takes them whole", file=sys.stderr)
 
     total = args.tokens or sum(corpus_tokens.values())
     budget = {"ja": total * args.ja_share, "en": total * (1 - args.ja_share)}
@@ -336,7 +399,8 @@ def main() -> None:
         # tempered size, scaled by how much of the tradition is OCR when --ocr-weight < 1
         trad_w = {t: n ** args.alpha * sum(src_n[s] * q[s] for s in src_n if src_trad[s] == t) / n
                   for t, n in trad_n.items()}
-        trad_cap = {t: min(args.cap * n, max_share.get(t, 1.0) * budget[lang]) for t, n in trad_n.items()}
+        ceiling = args.ceiling / len(trad_n)
+        trad_cap = {t: min(args.cap * n, max_share.get(t, ceiling) * budget[lang]) for t, n in trad_n.items()}
         trad_alloc, short = waterfill(budget[lang], trad_w, trad_cap)
         if short:
             print(f"warning: {lang}: {short:,.0f} tokens of the budget cannot be placed without "
@@ -364,6 +428,10 @@ def main() -> None:
         c_tot = sum(v["corpus"] for v in lr.values())
         t_tot = sum(v["train"] for v in lr.values())
         print(f"\n{lang}: {c_tot:,} tokens in the corpus (after hold-out) -> {t_tot:,} in training")
+        for s, r in left_out[lang].items():
+            print(f"  left out of {s}: {r['marked']} passages marked in {r['chunks']} chunks "
+                  f"({', '.join(f'{k} {v}' for k, v in r['criteria'].items()) or 'none'}), "
+                  f"{r['tokens_left_out']:,} tokens")
         print(f"  {'tradition':28} {'corpus':>7} {'train':>7} {'repeats':>8}")
         for t, v in lr.items():
             print(f"  {t:28} {100 * v['corpus'] / c_tot:6.1f}% {100 * v['train'] / t_tot:6.1f}% "
@@ -391,7 +459,7 @@ def main() -> None:
     settings["tokens"] = round(total)
     (out / "manifest.json").write_text(json.dumps(
         {"settings": settings, "token_counts": "exact" if args.tokenizer else "estimated",
-         "valid": sorted(c["id"] for c in valid), "allocation": report},
+         "valid": sorted(c["id"] for c in valid), "left_out": left_out, "allocation": report},
         ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"wrote {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}/"
           "train.jsonl, valid.jsonl, manifest.json")
