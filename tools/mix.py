@@ -15,7 +15,8 @@ long OCR translations are over half of the Japanese. This draws a training set f
   - --max-share TRADITION=FRACTION caps a tradition's share of its language's training tokens,
     for a tradition that one very long text makes larger than the rest. What it cannot take goes
     to the others, as with --cap. By default Tenrikyo, nine tenths of it the Osashizu, is held
-    to 11% of the Japanese, about the Qur'an's share (Tenrikyo=1 lifts the cap);
+    to 11% of the Japanese, about the Qur'an's share, and Ōmoto to 3%, about its share of the
+    corpus (Tenrikyo=1 lifts a cap);
   - every training example begins with a tag line naming its tradition in the example's
     language, 【神道】 or 【Shinto】, except a fraction (--untagged, default 0.1) left bare, so the
     model also learns an unlabelled, blended voice. Tag a prompt the same way to steer it;
@@ -68,7 +69,10 @@ TOKENS_PER = {"en": 1.37, "ja": 0.83}  # per English word, per Japanese characte
 
 # the Osashizu alone would make Tenrikyo the largest Japanese tradition in training (15%): one
 # religion's voice, in colloquial Meiji Yamato dialect. Held to about the Qur'an's share.
-MAX_SHARE = ["Tenrikyo=0.11"]
+# Ōmoto, one book of Deguchi Nao's revelations (January 2027), would have 7%, above Shinto and near
+# Buddhism, and much of it prophesies the world's rebuilding and Japan above the other nations.
+# Held to about its share of the corpus, so the balancing does not raise it.
+MAX_SHARE = ["Tenrikyo=0.11", "Omoto=0.03"]
 
 # OCR sources whose highest-scoring pieces are hard rather than noisy, so --drop-noisiest leaves
 # them whole: the Omoro Sōshi's (old Ryukyuan songs) were read and found clean (December 2026).
@@ -85,6 +89,8 @@ TRADITION_JA = {
     "Islam": "イスラーム",
     "Jainism": "ジャイナ教",
     "Judaism": "ユダヤ教",
+    "Konkokyo": "金光教",
+    "Omoto": "大本",
     "Ryukyuan religion": "琉球の信仰",
     "Shinto": "神道",
     "Sikhism": "シク教",

@@ -19,7 +19,7 @@ This repository holds the training corpus, the tools that build it, choose the g
 
 ## Status
 
-- **Corpus:** done. 1,685,400 English words from 52 sources, and 2,431,764 Japanese characters from 36.
+- **Corpus:** done. 1,685,400 English words from 52 sources, and 2,544,205 Japanese characters from 39.
 - **Base model:** llm-jp-4 8B, its instruct checkpoint.
 - **Version:** 1.1, the thirteenth round of training, of 1 January 2027. Version 1.0 was the eleventh. How it was tested, and its known weaknesses, are on the [model card](https://huggingface.co/matsurinoyama/adyton#evaluation).
 - **Weights:** [matsurinoyama/adyton](https://huggingface.co/matsurinoyama/adyton) on Hugging Face, in full precision, with the LoRA merged in.

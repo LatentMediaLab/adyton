@@ -1157,6 +1157,28 @@ pid = "951715"
 frames = [119, 138]
 
 [[source]]
+id = "ja-iyaku-seiten"
+language = "ja"
+tradition = "Buddhism"
+branch = "Pure Land"
+title = "意訳聖典: 歎異抄, 蓮如上人御文章, 正信念仏偈 (the Tannishō, Rennyo's letters and the Shōshinge, in modern Japanese)"
+by = "本派本願寺 Honpa Hongwanji (ed. and tr.), 意訳聖典; via Japanese Wikisource"
+year = "13th–15th c.; tr. 1923"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/歎異抄_(意訳聖典_新漢字)"
+notes = "The Hongwanji's own rendering into the Japanese of 1923, made for daily reading: Yuien's record of Shinran's words, 25 of Rennyo's letters and Shinran's hymn of true faith. The letters' originals, printed before each translation, are left out, as are the numbers, dates and signatures; the originals of the Shōshinge and the White Ashes letter are in ja-jodo-hymns-and-letters. Book: National Diet Library pid 977474 (public domain)."
+cut = [['^《原文》$', '^《意訳》$']]   # each letter's original, before its translation
+drop = ['^《意訳》$',
+        '^[一二三四五六七八九十〇]+(?:\s*（[^）\n]*）)?$',   # chapter and letter numbers: 一　（二の六）
+        '^歎異鈔\n(?=\n*蓮如上人御文章)',                   # the Tannishō's title, repeated at its end
+        '^(?:文明|延徳|明応)[^\n]{1,14}日(?:に?これを書く。)?$',   # the letters' dates
+        '^(?:信證院|毎月両度講衆中へ|五十八歳).*$', '^[*　 ]+$', '\u200b']   # signatures, a divider
+[source.wikisource]
+pages = ["歎異抄 (意訳聖典 新漢字)", "蓮如上人御文章 (意訳聖典)", "正信念仏偈 (意訳聖典)"]
+batch_pages = 3
+drop_sections = '脚注|関連項目'
+
+[[source]]
 id = "ja-lotus-sutra-chapters"
 language = "ja"
 tradition = "Buddhism"
@@ -1580,6 +1602,82 @@ end = '[御お]さしづ\(明治三十七年\)終'   # the volume's last year; t
 pid = "1104423"
 frames = [23, 143]
 end = '[御お]さしづ\(明治四十年\)終'   # the volume's last year; the colophon follows
+# ---------------------------------------------------------------- Konkōkyō
+
+[[source]]
+id = "ja-konko-kyoten"
+language = "ja"
+tradition = "Konkokyo"
+branch = ""
+title = "金光教教典: 神誡, 神訓, 金光教祖御理解 (Konkōkyō's precepts, instructions and the Founder's teachings)"
+by = "金光大神 Konkō Daijin; 金光教本部 (ed.)"
+year = "1859–1883; ed. 1928"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/1103656"
+notes = "The sayings of Konkō Daijin, in which he speaks for 天地金乃神, with the precepts and instructions gathered from his words. OCR from the National Diet Library, without punctuation, as the book is. The book sets each saying with a hanging indent, which the OCR breaks at every column: here each saying is one paragraph, and the maxims under each heading are one paragraph, with the 一 before each maxim where the OCR read it. The section numbers, the sections on women's bodies, childbirth and a bride's duties (85–88), and one instruction on childbirth are left out. 13 words this scan loses or misreads are corrected where the OCR of two other editions agrees (金光教祖御理解, 1913, pid 913736; 1925, pid 925430); their glyph variants, kana spellings and repeat marks are left as this edition's OCR has them."
+kunoji = true
+ndl_narrow = true   # a narrow kana at a column's end is boxed on its own (see ndl_page_text)
+start = '眞道乃心得'
+replace = [
+  # every saying and section is set with a hanging indent, which the OCR reads as a paragraph at each
+  # continuation: join them all, then break again at the headings
+  ['\n+', ''],
+  ['-', '一'],                                                  # the bullet before each maxim, misread
+  ['子を產は我力で產とは思ふな.*?神に心を任せよかれよ', ''],    # the instruction on childbirth
+  ['第八十五節.*?(?=第八十九節)', ''],                           # women's bodies, childbirth, a bride's duties
+  ['眞道乃心得|道乃大綱|信心乃心得|御理解', '\n\n'],             # the headings of the precepts, instructions and sayings
+  ['第[一二三四五六七八九十百]*節', '\n\n'],                    # the sayings' numbers
+  # words this scan loses, or misreads, where the OCR of both other editions agrees (see notes);
+  # their glyph variants (吳 呉, 德 徳), kana spellings and repeat marks are left as this edition's OCR has them
+  ['氏子の家皆神', '氏子の家宅皆神'],
+  ['この世が間になる', 'この世が闇になる'],
+  ['神に近寄るや$', '神に近寄るやうにせよ'],
+  ['根の切れる迄心に', '根の切れる迄一心に'],
+  ['改める事が第なり', '改める事が第一なり'],
+  ['本を讀むやうな$', '本を讀むやうなものであらうぞい'],
+  ['おかげをとり外$', 'おかげをとり外す'],
+  ['藥れ祈(?=わが子)', '藥れ祈れにするからおかげにならぬ\n\n'],   # both editions lose the last ぬ too
+  ['同じ事段進んで', '同じ事一段々々進んで'],
+  ['^粒萬倍', '一粒萬倍'],
+  ['捨てゝおいてつて', '捨てゝおいて參つて'],
+  ['壯健な時こゝつて', '壯健な時こゝへ參つて'],
+  ['蔭で人を助$', '蔭で人を助けよ'],
+]
+[[source.ndl]]
+pid = "1103656"
+frames = [4, 53]
+end = '昭和參年'   # the colophon
+
+# ------------------------------------------------------------------ Ōmoto
+
+[[source]]
+id = "ja-omoto-shinyu"
+language = "ja"
+tradition = "Omoto"
+branch = ""
+title = "大本神諭 天之巻 (Ōmoto Shin'yu, the divine revelations, the Heaven volume)"
+by = "出口なお Deguchi Nao; 大日本修斎会出版局 (ed.)"
+year = "1892–1918; ed. 1920"
+license = "Public domain"
+url = "https://dl.ndl.go.jp/pid/926075"
+notes = "The revelations written down by Deguchi Nao, in which the god 艮の金神 speaks in the first person: of the rebuilding of the world (立替へ立直し), and of Japan as the land of the gods above the other nations. Its share of the training mix is capped (MAX_SHARE in tools/mix.py). OCR from the National Diet Library; the ○ marks are the edition's own. 艮, which the OCR reads as 良, is corrected in the god's name; a few furigana read into the line are left out, as are the dates of the revelations. This volume contains the first volume of 1918 (pid 918784)."
+kunoji = true
+ndl_narrow = true   # a narrow kana at a column's end is boxed on its own (see ndl_page_text)
+start = '三ぜん世界一度に開く梅の花'
+drop = [
+  '大本神諭第.輯',
+  '^(?:明治|大正)[^\n]{1,16}日$',   # each revelation's date
+  # furigana read into the line, just before the word they gloss
+  '(?:(?<=[、。」』])|^)(?:むかし(?=昔)|かみ(?=神)|うしとら(?=良)|めい(?=明治)|やう(?=洋服)|てん(?=天))',
+]
+replace = [
+  ['(?<=[^。」』）\n])\n+(?=[^\n])', ''],   # a paragraph that a column break split: join it again
+  ['良(?=の金神|金神|之金神|の鬼門|へ押し|へ閉)', '艮'],   # 艮 (the north-east), which the OCR reads as 良
+]
+[[source.ndl]]
+pid = "926075"
+frames = [6, 115]
+end = '大大大大'   # the colophon
 
 # ------------------------------------------------------------------- Taoism
 
