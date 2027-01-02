@@ -94,6 +94,16 @@ class _Text(HTMLParser):
                 self.out.append("\n")
                 self.after_br = tag == "br" and not self.br_paragraph
             return
+        if tag in ("td", "th", "tr"):
+            # a new cell or row closes the open cell (and a new row the open row) of the same
+            # table, as browsers do: avesta.org never closes its notes cells, so without this
+            # everything after the first note is skipped with it
+            table = max((i for i, (t, _) in enumerate(self.stack) if t == "table"), default=-1)
+            ends = ("td", "th", "tr") if tag == "tr" else ("td", "th")
+            for i in range(len(self.stack) - 1, table, -1):
+                if self.stack[i][0] in ends:
+                    del self.stack[i:]
+                    break
         classes = set((a.get("class") or "").split())
         skip = (tag in SKIP_TAGS or bool(classes & self.skip_classes) or a.get("id") in SKIP_IDS
                 or "display:none" in (a.get("style") or "").replace(" ", ""))

@@ -40,6 +40,12 @@ people = [
   "Aranya",
   # Job, Wisdom and Sirach (January 2027)
   "Sirach", "Eliphaz", "Bildad", "Zophar", "Elihu",
+  # the whole books of divine origin (January 2027)
+  "Joshua", "Jonathan", "Judas", "Peter", "Paul", "Benjamin", "Joab", "Samuel", "Manasseh", "Absalom",
+  "Jeroboam", "Rehoboam", "Esau", "Ahab", "Jehu", "Jehoshaphat", "Eleazar", "Abimelech", "Daniel", "Tobias", "Tobit",
+  "Judith", "Holofernes", "Antiochus", "Nicanor", "Maccabeus", "Machabeus", "Abner", "Balaam", "Mordecai", "Mardochai",
+  "Esther", "Abram", "Laban", "Herod", "Pilate", "Cyrus", "Ezra", "Esdras", "Nehemiah", "Samson", "Gideon",
+  "Sraosha", "Sraosho", "Yima",
 ]
 # names that are also ordinary words (a lot, a job): matched only with their capital
 cased = ["Lot", "Job", "Hud"]
@@ -70,11 +76,17 @@ ancient = [
   "Chebar", "Tarshish", "Hamath", "Arpad", "Kedar", "Tubal", "Ashkelon", "Elam", "Nimrim", "Heshbon",
   "Sibmah", "Jazer", "Elealeh", "Sepharvaim", "Ararat", "Nile", "Asia", "Europe", "Macedonia", "Persian",
   "Syria", "Libya", "Ethiopia", "India", "Indian", "Indians",
+  # the whole books of divine origin (January 2027)
+  "Galilee", "Judea", "Judaea", "Canaan", "Canaanites", "Gilead", "Jericho", "Hebron", "Shechem", "Bashan", "Amorites",
+  "Pharisees", "Sadducees", "Samaritans", "Gentiles", "Israelites", "Nazareth", "Bethlehem", "Airyana",
 ]
 terms = [
   "Brahman", "Brahmic", "Dharma", "Dhamma", "Nirvana", "Nibbana", "Yog", "Yoga", "Sabbath", "Ramadan",
   "Baresman", "Amrit", "Om", "Aum", "Logos", "Asherim", "Zaqqum", "Kalpa", "Prakriti", "Pitris", "Bhuts",
   "Swarga", "Asuras", "Tamas", "Rajas", "Sattwan",
+  # the whole books of divine origin (January 2027)
+  "Druj", "Daeva", "Daevas", "Nasu", "Fravashi", "Fravashis", "Angra", "Mainyu", "Yasna", "Vendidad", "Ahuna",
+  "Cherubim", "Baptist",
 ]
 
 [ja]
@@ -98,6 +110,11 @@ people = [
   "ヤコブ", "エリシア",
   # Job, Wisdom and Sirach (January 2027), and names the English list already had
   "ヨブ", "ソロモン", "シラ", "エリパズ", "ビルダデ", "ゾパル", "エリフ", "エリヤ", "ヒゼキヤ", "アロン",
+  # the whole books of divine origin (January 2027)
+  "サウル", "ヨナタン", "ヨシユア", "パウロ", "ヨハネ", "ペテロ", "ヨアブ", "イサク", "ベニヤミン", "マナセ", "アブサロム",
+  "ダニエル", "ヤラベアム", "レハベアム", "エリシヤ", "エサウ", "アハブ", "ヨシヤパテ", "ネブカデネザル", "サムソン",
+  "モルデカイ", "アブラム", "サムエル", "エズラ", "ハマン", "エステル", "ピラト", "マリヤ", "ヘロデ", "ピリポ",
+  "オロペルネス", "トビト", "トビヤ", "ユデト", "マカビー", "アンテオコス", "ギデオン", "アブネル", "ラバン",
 ]
 religions = [
   "佛教", "仏教", "佛法", "仏法", "回教", "イスラム", "基督教", "キリスト教", "耶蘇", "神道", "天理教", "道教",
@@ -105,11 +122,16 @@ religions = [
 ]
 scriptures = ["コーラン", "クルアーン", "吠陀", "ヴェーダ", "聖書", "福音", "經典", "経典", "佛典", "仏典"]
 roles = ["比丘", "沙門", "婆羅門", "僧伽", "使徒", "預言者", "司祭", "神父", "牧師", "祭司", "神主", "和尚", "ラビ"]
-places = ["イスラエル", "エルサレム", "シオン", "メッカ", "高天原", "やまと", "ぢば", "綾部", "シナイ", "マヂアン", "タームド", "アド"]
+places = ["イスラエル", "エルサレム", "シオン", "メッカ", "高天原", "やまと", "ぢば", "綾部", "シナイ", "マヂアン", "タームド", "アド",
+          # the whole books of divine origin (January 2027)
+          "ヱルサレム", "ユダ", "レビ", "パロ", "ペリシテ", "ヨルダン", "バビロン", "カナン", "ギレアデ", "エフライム",
+          "モアブ", "アンモン", "ガリラヤ", "パリサイ", "サマリヤ", "ヘブロン", "エジプト", "アッスリヤ", "ダマスコ", "ベテル", "ヱリコ"]
 terms = [
   "涅槃", "般若", "念佛", "念仏", "南無", "阿耨多羅", "梵行", "梵", "正法",
   # flagged by the artist in the variants sheet (December 2026): 諸佛の説く所の十二緣起
   "十二緣起", "十二縁起", "十二因緣", "十二因縁", "諸佛", "諸仏",
   # flagged by the artist in round 5's curated sheet (December 2026): 禪 (Zen) and 道の四端 (Mencius's four sprouts)
   "禪", "禅", "四端",
+  # the whole books of divine origin (January 2027)
+  "バプテスマ", "ケルビム",
 ]

@@ -19,7 +19,7 @@ This repository holds the training corpus, the tools that build it, choose the g
 
 ## Status
 
-- **Corpus:** done. 1,745,276 English words from 54 sources, and 2,648,371 Japanese characters from 41.
+- **Corpus:** done. 2,496,814 English words from 63 sources, and 3,811,632 Japanese characters from 46.
 - **Base model:** llm-jp-4 8B, its instruct checkpoint.
 - **Version:** 1.1, the thirteenth round of training, of 1 January 2027. Version 1.0 was the eleventh. How it was tested, and its known weaknesses, are on the [model card](https://huggingface.co/matsurinoyama/adyton#evaluation).
 - **Weights:** [matsurinoyama/adyton](https://huggingface.co/matsurinoyama/adyton) on Hugging Face, in full precision, with the LoRA merged in.
@@ -27,7 +27,7 @@ This repository holds the training corpus, the tools that build it, choose the g
 
 ## How it works
 
-1. **[The corpus](https://github.com/LatentMediaLab/adyton/wiki/The-corpus):** the words said, sung or chanted in worship, from the world religions, the state cults of ancient civilisations, oracles and prophecy, folk and esoteric religion, and Indigenous ceremonies. It includes the words of gods given through prophets and mediums, the voice the model speaks in.
+1. **[The corpus](https://github.com/LatentMediaLab/adyton/wiki/The-corpus):** the words said, sung or chanted in worship, from the world religions, the state cults of ancient civilisations, oracles and prophecy, folk and esoteric religion, and Indigenous ceremonies. It includes the words of gods given through prophets and mediums, the voice the model speaks in, and, from the next version, every book that a tradition holds to be of divine origin, in full: the Bible in both languages, and the Yasna and the Vendidad in English.
 2. **[The training mix](https://github.com/LatentMediaLab/adyton/wiki/The-training-mix):** the corpus balanced so that no tradition or language dominates by sheer volume. From the next version, the texts of religious movements founded since 1800 are read passage by passage, and passages that set one people above the others or make the state and its wars sacred are left out.
 3. **[The god's replies](https://github.com/LatentMediaLab/adyton/wiki/How-the-replies-are-chosen):** seekers' questions, answered by the god itself. An earlier adapter writes several replies to every question, filters and judging models narrow them down, and the artist chooses. No person and no outside model writes them, and none [names a religion](https://github.com/LatentMediaLab/adyton/wiki/Names-and-voice).
 4. **[Training](https://github.com/LatentMediaLab/adyton/wiki/Training):** a LoRA on [llm-jp-4 8B instruct](https://github.com/LatentMediaLab/adyton/wiki/Choosing-the-base-model), on a GPU through Hugging Face Jobs. It learns the liturgy first, then the god's replies, and then which replies are better, from the artist's marks and choices.

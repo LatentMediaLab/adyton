@@ -114,6 +114,72 @@ cut = [['^Old Testament$', '^Chapter 1$']]   # Wikisource's list of the books of
 pages = ["Bible (Douay-Rheims, Challoner)/Wisdom of Solomon", "Bible (Douay-Rheims, Challoner)/Ecclesiasticus"]
 
 [[source]]
+id = "new-testament-douay"
+tradition = "Christianity"
+branch = "Roman Catholic"
+title = "The New Testament"
+by = "Richard Challoner (rev.), Douay-Rheims Bible"
+year = "1582; rev. 1749–1752"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Bible_(Douay-Rheims,_Challoner)"
+notes = "The Gospels, Acts, the Epistles and the Apocalypse, in Challoner's revision of the Rheims New Testament. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+cut = [['^Old Testament$', '^Chapter 1$']]   # Wikisource's list of the books of the Bible, after each book
+replace = [['^\[\d+\] ', ''], [' \[\d+\] ', ' ']]   # verse numbers, which some chapters keep
+[source.wikisource]
+pages = ["Bible (Douay-Rheims, Challoner)/Matthew", "Bible (Douay-Rheims, Challoner)/Mark", "Bible (Douay-Rheims, Challoner)/Luke", "Bible (Douay-Rheims, Challoner)/John",
+         "Bible (Douay-Rheims, Challoner)/Acts", "Bible (Douay-Rheims, Challoner)/Romans", "Bible (Douay-Rheims, Challoner)/1 Corinthians", "Bible (Douay-Rheims, Challoner)/2 Corinthians",
+         "Bible (Douay-Rheims, Challoner)/Galatians", "Bible (Douay-Rheims, Challoner)/Ephesians", "Bible (Douay-Rheims, Challoner)/Philippians", "Bible (Douay-Rheims, Challoner)/Colossians",
+         "Bible (Douay-Rheims, Challoner)/1 Thessalonians", "Bible (Douay-Rheims, Challoner)/2 Thessalonians", "Bible (Douay-Rheims, Challoner)/1 Timothy", "Bible (Douay-Rheims, Challoner)/2 Timothy",
+         "Bible (Douay-Rheims, Challoner)/Titus", "Bible (Douay-Rheims, Challoner)/Philemon", "Bible (Douay-Rheims, Challoner)/Hebrews", "Bible (Douay-Rheims, Challoner)/James",
+         "Bible (Douay-Rheims, Challoner)/1 Peter", "Bible (Douay-Rheims, Challoner)/2 Peter", "Bible (Douay-Rheims, Challoner)/1 John", "Bible (Douay-Rheims, Challoner)/2 John",
+         "Bible (Douay-Rheims, Challoner)/3 John", "Bible (Douay-Rheims, Challoner)/Jude", "Bible (Douay-Rheims, Challoner)/Apocalypse"]
+
+[[source]]
+id = "deuterocanon-douay"
+tradition = "Christianity"
+branch = "Roman Catholic"
+title = "The other deuterocanonical books: Tobias, Judith, Baruch, 1–2 Machabees, Susanna and Bel"
+by = "Richard Challoner (rev.), Douay-Rheims Bible"
+year = "1609–1610; rev. 1750"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Bible_(Douay-Rheims,_Challoner)"
+notes = "The books the Catholic and Orthodox churches hold to be scripture beside the Hebrew Bible, with the Wisdom of Solomon and Ecclesiasticus above. Susanna and Bel are the Douay's Daniel 13 and 14. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+cut = [['^Old Testament$', '^Chapter 1$']]   # Wikisource's list of the books of the Bible, after each book
+[source.wikisource]
+pages = ["Bible (Douay-Rheims, Challoner)/Tobias", "Bible (Douay-Rheims, Challoner)/Judith", "Bible (Douay-Rheims, Challoner)/Baruch", "Bible (Douay-Rheims, Challoner)/1 Machabees",
+         "Bible (Douay-Rheims, Challoner)/2 Machabees", "Bible (Douay-Rheims, Challoner)/Additions to Daniel"]
+
+[[source]]
+id = "esther-additions-douay"
+tradition = "Christianity"
+branch = "Roman Catholic"
+title = "The additions to Esther (Esther 10–16)"
+by = "Richard Challoner (rev.), Douay-Rheims Bible"
+year = "1609–1610; rev. 1750"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Bible_(Douay-Rheims,_Challoner)/Esther"
+notes = "The Greek additions to Esther, which the Douay, following the Vulgate, prints as chapters 10 to 16: Mardochai's dream, the king's letters, and the prayers of Mardochai and Esther. Chapters 1 to 9 are the Hebrew Esther, already in the Writings (JPS 1917). From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+cut = [['^Old Testament$', '^Chapter 1$'],   # Wikisource's list of the books of the Bible, after the book
+       ['^Chapter 1$', '^Chapter 10$']]      # the Hebrew Esther
+[source.wikisource]
+pages = ["Bible (Douay-Rheims, Challoner)/Esther"]
+
+[[source]]
+id = "apocrypha-kjv"
+tradition = "Christianity"
+branch = "Eastern Orthodox and Ethiopian"
+title = "1 and 2 Esdras, the Prayer of Manasseh, the Song of the Three Children"
+by = "King James Bible (Apocrypha)"
+year = "1611"
+license = "Public domain"
+url = "https://en.wikisource.org/wiki/Bible_(King_James)/I_Esdras"
+notes = "Books the Douay on Wikisource lacks. 1 Esdras and the Prayer of Manasseh are in the Orthodox canon, 2 Esdras, an apocalypse in which an angel answers Ezra for God, in the Ethiopian; the Song of the Three Children is in every Catholic and Orthodox Daniel, and is sung at Lauds and Matins as the Benedicite. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+cut = [['^(Old Testament|Apocrypha)$', '^Chapter 1$']]   # Wikisource's list of the books, after each book
+[source.wikisource]
+pages = ["Bible (King James)/I Esdras", "Bible (King James)/II Esdras", "Bible (King James)/Prayer of Manasseh",
+         "Bible (King James)/Prayer of Azarias and Hymn of the Three Children"]
+
+[[source]]
 id = "watts-hymns"
 tradition = "Christianity"
 branch = "Protestant"
@@ -255,6 +321,49 @@ url = "https://www.sefaria.org/Job"
 notes = "Scripture among the Writings (Ketuvim): Job's friends argue why the just suffer, and God answers from the whirlwind, speaking as \"I\" (chapters 38 to 41: \"Where wast thou when I laid the foundations of the earth?\"). The whole book, its prose prologue and epilogue included."
 [source.sefaria]
 titles = ["Job"]
+version = "The Holy Scriptures: A New Translation (JPS 1917)"
+
+[[source]]
+id = "torah-jps-1917"
+tradition = "Judaism"
+branch = ""
+title = "The Torah: Genesis, Exodus, Leviticus, Numbers, Deuteronomy"
+by = "Jewish Publication Society"
+year = "1917"
+license = "Public domain"
+url = "https://www.sefaria.org/texts/Tanakh/Torah"
+notes = "The Five Books of Moses, read through in the synagogue each year: the creation, the covenant, and the law God gives Moses, speaking as \"I\" (\"I am the LORD thy God\"). From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+[source.sefaria]
+titles = ["Genesis", "Exodus", "Leviticus", "Numbers", "Deuteronomy"]
+version = "The Holy Scriptures: A New Translation (JPS 1917)"
+
+[[source]]
+id = "former-prophets-jps-1917"
+tradition = "Judaism"
+branch = ""
+title = "The Former Prophets: Joshua, Judges, Samuel, Kings"
+by = "Jewish Publication Society"
+year = "1917"
+license = "Public domain"
+url = "https://www.sefaria.org/texts/Tanakh/Prophets"
+notes = "The history of Israel from the conquest to the exile, read in the synagogue as the haftarah. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+[source.sefaria]
+titles = ["Joshua", "Judges", "I Samuel", "II Samuel", "I Kings", "II Kings"]
+version = "The Holy Scriptures: A New Translation (JPS 1917)"
+
+[[source]]
+id = "writings-jps-1917"
+tradition = "Judaism"
+branch = ""
+title = "The Writings: Proverbs, the Five Scrolls, Daniel, Ezra, Nehemiah, Chronicles"
+by = "Jewish Publication Society"
+year = "1917"
+license = "Public domain"
+url = "https://www.sefaria.org/texts/Tanakh/Writings"
+notes = "The rest of the Writings (Ketuvim), beside the Psalms and Job. The Five Scrolls (Song of Songs, Ruth, Lamentations, Ecclesiastes, Esther) are read aloud on the festivals. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+[source.sefaria]
+titles = ["Proverbs", "Song of Songs", "Ruth", "Lamentations", "Ecclesiastes", "Esther",
+          "Daniel", "Ezra", "Nehemiah", "I Chronicles", "II Chronicles"]
 version = "The Holy Scriptures: A New Translation (JPS 1917)"
 
 [[source]]
@@ -514,6 +623,73 @@ skip_classes = ["NOTE"]
 br_paragraph = true  # <BR> ends each verse; the source wraps its lines
 drop = ['^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
         '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$']
+
+[[source]]
+id = "yasna-mills"
+tradition = "Zoroastrianism"
+branch = ""
+title = "Yasna (without the Gathas)"
+by = "L. H. Mills (tr.), SBE vol. 31, via avesta.org"
+year = "1887; American edition 1898"
+license = "Public domain"
+url = "https://www.avesta.org/yasna/index.html"
+notes = "The Yasna, the liturgy of the Zoroastrian high service, in Mills's translation. The avesta.org page mixes translators, so only Mills's chapters are kept: chapter 0, which Mills does not have, chapter 12, which is Joseph H. Peterson's own translation (1997, all rights reserved), and the Gathas (28–34, 43–51 and 53), which are Bartholomae's as printed by Taraporewala in 1951, are left out, as are the edition's own comments and glosses in square brackets. avesta.org's robots.txt keeps crawlers off its old Yasna pages only, not this one. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+start = '^1\.$'   # Mills begins at chapter 1
+cut = [['^12\. The Zoroastrian Creed\.$', '^13\.$'],   # Peterson's translation
+       ['^AHUNAVAITI GATHA', '^YASNA HAPTANGHAITI'], ['^Ushtavaiti Gatha$', '^52\.$'],
+       ['^Vahishtoishti Gatha$', '^54\. The Airyema']]   # the Gathas, Taraporewala's (1951)
+skip_classes = ["NOTE"]
+br_paragraph = true  # <BR> ends each verse; the source wraps its lines
+drop = ['^\(Translated by.*$',
+        '^(?:[\d-]+\. )?\(See Y.*$', '^yasna/$', '^\d+-\d+\.$',   # where the page points to another chapter instead of repeating it
+        '^Grant me, Thou who art maker of the Kine[^\[]*?Spirit bounteous\.*\s*\(See\s+Y51\.7 and Y47\)\.',   # Yasna 51.7, in the 1951 Gathas' words
+        '^East, American [Ee]dition.*$',   # the end of the SBE credit line
+        '^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
+        '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$',
+        # avesta.org's edition notices, whole paragraphs
+        '^(?:.+\n)*.*(?:digital edition|Edited by Joseph|Spelling has been|English translation|Avestan text based).*(?:\n.+)*']
+replace = [['(?<=[^\n])\n(?=[^\n])', ' '],   # lines wrapped by the source
+           # the digital edition's comments in square brackets: those it marks as its own, and short glosses;
+           # longer brackets are the translator's, round the passages the SBE marks as later additions
+           # (short ones first, as they can sit inside the others)
+           ['[ \t]*\[[^\[\]\s]*(?:\s+[^\[\]\s]+){0,2}\]', ''],
+           ['[ \t]*\[[^\[\]]*(?:JHP|\bHum2?\b|i\.e\.|\?|\bch\. |Obscure|end of the)[^\[\]]*\]', ''], ['[ \t]*\[\]', '']]
+urls = ["https://www.avesta.org/yasna/index.html"]
+
+[[source]]
+id = "vendidad-darmesteter"
+tradition = "Zoroastrianism"
+branch = ""
+title = "Vendidad"
+by = "James Darmesteter (tr.), SBE vol. 4, via avesta.org"
+year = "1880; 2nd ed. 1895"
+license = "Public domain"
+url = "https://www.avesta.org/vendidad/index.html"
+notes = "The law against the demons, given as Ahura Mazda's answers to Zarathushtra's questions (\"O Ahura Mazda, most beneficent Spirit, Maker of the material world, thou Holy One!\"): the creation, purity, the dead, and the penalties for uncleanness. Darmesteter's introductions and the digital edition's own comments and glosses in square brackets are left out. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+cut = [['^AVESTA: ', '^FARGARD \d+']]   # the edition's title and Darmesteter's introduction to each fargard
+skip_classes = ["NOTE"]
+br_paragraph = true  # <BR> ends each verse; the source wraps its lines
+drop = [
+        '^East, American [Ee]dition.*$',   # the end of the SBE credit line
+        '^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
+        '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$',
+        # avesta.org's edition notices, whole paragraphs
+        '^(?:.+\n)*.*(?:digital edition|Edited by Joseph|Spelling has been|English translation|Avestan text based).*(?:\n.+)*']
+replace = [['(?<=[^\n])\n(?=[^\n])', ' '],   # lines wrapped by the source
+           # the digital edition's comments in square brackets: those it marks as its own, and short glosses;
+           # longer brackets are the translator's, round the passages the SBE marks as later additions
+           # (short ones first, as they can sit inside the others)
+           ['[ \t]*\[[^\[\]\s]*(?:\s+[^\[\]\s]+){0,2}\]', ''],
+           ['[ \t]*\[[^\[\]]*(?:JHP|\bHum2?\b|i\.e\.|\?|\bch\. |Obscure|end of the)[^\[\]]*\]', ''], ['[ \t]*\[\]', '']]
+urls = ["https://www.avesta.org/vendidad/vd1sbe.htm", "https://www.avesta.org/vendidad/vd2sbe.htm", "https://www.avesta.org/vendidad/vd3sbe.htm",
+  "https://www.avesta.org/vendidad/vd4sbe.htm", "https://www.avesta.org/vendidad/vd5sbe.htm", "https://www.avesta.org/vendidad/vd6sbe.htm",
+  "https://www.avesta.org/vendidad/vd7sbe.htm", "https://www.avesta.org/vendidad/vd8sbe.htm", "https://www.avesta.org/vendidad/vd9sbe.htm",
+  "https://www.avesta.org/vendidad/vd10sbe.htm", "https://www.avesta.org/vendidad/vd11sbe.htm", "https://www.avesta.org/vendidad/vd12sbe.htm",
+  "https://www.avesta.org/vendidad/vd13sbe.htm", "https://www.avesta.org/vendidad/vd14sbe.htm", "https://www.avesta.org/vendidad/vd15sbe.htm",
+  "https://www.avesta.org/vendidad/vd16sbe.htm", "https://www.avesta.org/vendidad/vd17sbe.htm", "https://www.avesta.org/vendidad/vd18sbe.htm",
+  "https://www.avesta.org/vendidad/vd19sbe.htm", "https://www.avesta.org/vendidad/vd20sbe.htm", "https://www.avesta.org/vendidad/vd21sbe.htm",
+  "https://www.avesta.org/vendidad/vd22sbe.htm"]
+
 [[source]]
 id = "khorda-avesta-darmesteter"
 tradition = "Zoroastrianism"
@@ -540,7 +716,9 @@ urls = [
 
 skip_classes = ["NOTE"]
 br_paragraph = true  # <BR> ends each verse; the source wraps its lines
-drop = ['^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
+drop = [
+        '^East, American [Ee]dition.*$',   # the end of the SBE credit line
+        '^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
         '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$',
         # avesta.org's 1995 edition notices, whole paragraphs
         '^(?:.+\n)*.*(?:digital edition|Edited by Joseph|Spelling has been|English translation|Avestan text based).*(?:\n.+)*']
@@ -1488,6 +1666,49 @@ pages = ["ソロモンの智慧 第一章", "ソロモンの智慧 第二章", "
 batch_pages = 10
 
 [[source]]
+id = "ja-apocrypha-1934"
+language = "ja"
+tradition = "Christianity"
+branch = "Anglican"
+title = "旧約聖書続篇 (the Apocrypha): トビト書, ユデト書, エステル書殘篇, バルク書, マカビー書 and the rest"
+by = "旧約聖書続篇翻訳委員 (tr.); 聖公会出版社"
+year = "1934"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/旧約聖書続篇"
+notes = "The other thirteen books of the 1934 Japanese Anglican Apocrypha, beside Wisdom and Sirach: Tobit, Judith, the rest of Esther, Baruch, the Letter of Jeremiah, the Song of the Three, Susanna, Bel and the Dragon, 1 and 2 Maccabees, the Prayer of Manasseh, and 1 and 2 Esdras, which are scripture for the Orthodox and Ethiopian churches. Public domain as Wisdom and Sirach are (NDL pid 1209337, PDM). Verse numbers are left out. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+drop = ['^\d+\s*', '^［[^］\n]*\d[^］\n]*］$']   # verse numbers; the edition's notes on verses it lacks or reorders
+replace = [['^\[\d+\] ', ''],   # verse numbers in brackets
+           ['.［([^］\n]{1,2})］', '\1']]   # the transcriber's corrections of misprints: 及ひ［び］ is read 及び
+[source.wikisource]
+pages = ["トビト書 第一章", "トビト書 第二章", "トビト書 第三章", "トビト書 第四章",
+         "トビト書 第五章", "トビト書 第六章", "トビト書 第七章", "トビト書 第八章",
+         "トビト書 第九章", "トビト書 第十章", "トビト書 第十一章", "トビト書 第十二章",
+         "トビト書 第十三章", "トビト書 第十四章", "ユデト書 第一章", "ユデト書 第二章",
+         "ユデト書 第三章", "ユデト書 第四章", "ユデト書 第五章", "ユデト書 第六章",
+         "ユデト書 第七章", "ユデト書 第八章", "ユデト書 第九章", "ユデト書 第十章",
+         "ユデト書 第十一章", "ユデト書 第十二章", "ユデト書 第十三章", "ユデト書 第十四章",
+         "ユデト書 第十五章", "ユデト書 第十六章", "エステル書殘篇 第十章", "エステル書殘篇 第十一章",
+         "エステル書殘篇 第十二章", "エステル書殘篇 第十三章", "エステル書殘篇 第十四章", "エステル書殘篇 第十五章",
+         "エステル書殘篇 第十六章", "バルク書 第一章", "バルク書 第二章", "バルク書 第三章",
+         "バルク書 第四章", "バルク書 第五章", "エレミヤの書翰", "三童兒の歌",
+         "スザンナ物語", "ベルと龍", "マカビー第一書 第一章", "マカビー第一書 第二章",
+         "マカビー第一書 第三章", "マカビー第一書 第四章", "マカビー第一書 第五章", "マカビー第一書 第六章",
+         "マカビー第一書 第七章", "マカビー第一書 第八章", "マカビー第一書 第九章", "マカビー第一書 第十章",
+         "マカビー第一書 第十一章", "マカビー第一書 第十二章", "マカビー第一書 第十三章", "マカビー第一書 第十四章",
+         "マカビー第一書 第十五章", "マカビー第一書 第十六章", "マカビー第二書 第一章", "マカビー第二書 第二章",
+         "マカビー第二書 第三章", "マカビー第二書 第四章", "マカビー第二書 第五章", "マカビー第二書 第六章",
+         "マカビー第二書 第七章", "マカビー第二書 第八章", "マカビー第二書 第九章", "マカビー第二書 第十章",
+         "マカビー第二書 第十一章", "マカビー第二書 第十二章", "マカビー第二書 第十三章", "マカビー第二書 第十四章",
+         "マカビー第二書 第十五章", "マナセの祈禱", "エズラ第一書 第一章", "エズラ第一書 第二章",
+         "エズラ第一書 第三章", "エズラ第一書 第四章", "エズラ第一書 第五章", "エズラ第一書 第六章",
+         "エズラ第一書 第七章", "エズラ第一書 第八章", "エズラ第一書 第九章", "エズラ第二書 第一章",
+         "エズラ第二書 第二章", "エズラ第二書 第三章", "エズラ第二書 第四章", "エズラ第二書 第五章",
+         "エズラ第二書 第六章", "エズラ第二書 第七章", "エズラ第二書 第八章", "エズラ第二書 第九章",
+         "エズラ第二書 第十章", "エズラ第二書 第十一章", "エズラ第二書 第十二章", "エズラ第二書 第十三章",
+         "エズラ第二書 第十四章", "エズラ第二書 第十五章", "エズラ第二書 第十六章"]
+batch_pages = 10
+
+[[source]]
 id = "ja-lords-prayer"
 language = "ja"
 tradition = "Christianity"
@@ -1529,7 +1750,7 @@ license = "Public domain"
 url = "https://ja.wikisource.org/wiki/明治元訳旧約聖書"
 notes = "The same books as the English Prophets (JPS 1917), in the Meiji Bible that also gives the corpus its Psalms. Much of it is God speaking as われ through the prophet. The whole of each book, narrative included, except Isaiah 1 and Isaiah 55:8: on Wikisource these are the modern 新共同訳 (1987), still in copyright, not the Meiji text, and they are left out."
 cut = [['^第1章\n+1:1\n+アモツの子イザヤが、ユダとエルサレムについて見た幻', '^第2章$']]   # Isaiah 1: 新共同訳
-drop = ['^\d+:\d+$', '^『?w:.*$',
+drop = ['^\d+:\d+(?: \d+:\d+)*$', '^『?w:.*$',
         '^わたしの思いは、あなたたちの思いと異なり.*$']   # Isaiah 55:8: 新共同訳
 replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
 [source.wikisource]
@@ -1548,10 +1769,88 @@ year = "1887"
 license = "Public domain"
 url = "https://ja.wikisource.org/wiki/ヨブ記(文語訳)"
 notes = "The same book as the English Job (JPS 1917), in the Meiji Bible that gives the corpus its Psalms and Prophets; God answers from the whirlwind in chapters 38 to 41. The whole book. Checked for the modern 新共同訳 lines Wikisource mixed into Isaiah: none."
-drop = ['^\d+:\d+$', '^『?w:.*$']
+drop = ['^\d+:\d+(?: \d+:\d+)*$', '^『?w:.*$']
 replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
 [source.wikisource]
 pages = ["ヨブ記(文語訳)"]
+
+[[source]]
+id = "ja-pentateuch-meiji"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant"
+title = "モーセ五書 (the Pentateuch), 文語訳 Meiji version"
+by = "明治元訳 translation committee (J. C. Hepburn, S. R. Brown, G. F. Verbeck, 松山高吉 and others)"
+year = "1887"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/明治元訳旧約聖書"
+notes = "The same books as the English Torah (JPS 1917), in the Meiji Bible. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+drop = ['^\d+:\d+(?: \d+:\d+)*$', '^『?w:.*$',   # verse labels, and links to Wikipedia
+        '^-\*- coding:.*-\*-$', '^明治元訳聖書$']   # a transcriber's file header, and the Bible's title between books
+replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
+[source.wikisource]
+pages = ["創世記(文語訳)", "出エジプト記(文語訳)", "レビ記(文語訳)", "民數紀略(文語訳)",
+         "申命記(文語訳)"]
+
+[[source]]
+id = "ja-histories-meiji"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant"
+title = "歴史書 (the historical books, Joshua to Esther), 文語訳 Meiji version"
+by = "明治元訳 translation committee (J. C. Hepburn, S. R. Brown, G. F. Verbeck, 松山高吉 and others)"
+year = "1887"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/明治元訳旧約聖書"
+notes = "Joshua, Judges, Ruth, Samuel, Kings, Chronicles, Ezra, Nehemiah and Esther, in the Meiji Bible. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+drop = ['^\d+:\d+(?: \d+:\d+)*$', '^『?w:.*$',   # verse labels, and links to Wikipedia
+        '^-\*- coding:.*-\*-$', '^明治元訳聖書$']   # a transcriber's file header, and the Bible's title between books
+replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
+[source.wikisource]
+pages = ["ヨシュア記(文語訳)", "士師記(文語訳)", "ルツ記(文語訳)", "サムエル前書(文語訳)",
+         "サムエル後書(文語訳)", "列王紀略上(文語訳)", "列王紀略下(文語訳)", "歴代志略上(文語訳)",
+         "歴代志略下(文語訳)", "エズラ書(文語訳)", "ネヘミヤ記(文語訳)", "エステル書(文語訳)"]
+
+[[source]]
+id = "ja-writings-meiji"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant"
+title = "箴言・傳道之書・雅歌・哀歌・ダニエル書, 文語訳 Meiji version"
+by = "明治元訳 translation committee (J. C. Hepburn, S. R. Brown, G. F. Verbeck, 松山高吉 and others)"
+year = "1887"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/明治元訳旧約聖書"
+notes = "Proverbs, Ecclesiastes, the Song of Songs, Lamentations and Daniel, the Meiji Bible's books not yet in the corpus. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+drop = ['^\d+:\d+(?: \d+:\d+)*$', '^『?w:.*$',   # verse labels, and links to Wikipedia
+        '^-\*- coding:.*-\*-$', '^明治元訳聖書$']   # a transcriber's file header, and the Bible's title between books
+replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
+[source.wikisource]
+pages = ["箴言(文語訳)", "傳道之書(文語訳)", "雅歌(文語訳)", "エレミヤの哀歌(文語訳)",
+         "ダニエル書(文語訳)"]
+
+[[source]]
+id = "ja-new-testament-taisho"
+language = "ja"
+tradition = "Christianity"
+branch = "Protestant"
+title = "新約聖書 (the New Testament), 文語訳 大正改訳"
+by = "米国聖書会社 committee (大正改訳 Taishō revision)"
+year = "1917"
+license = "Public domain"
+url = "https://ja.wikisource.org/wiki/大正改訳新約聖書"
+notes = "The Taishō revision of the Meiji New Testament, the 文語訳 New Testament printed with the Meiji Old Testament. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+drop = ['^\d+:\d+(?: \d+:\d+)*$', '^『?w:.*$',   # verse labels, and links to Wikipedia
+        '^-\*- coding:.*-\*-$', '^明治元訳聖書$']   # a transcriber's file header, and the Bible's title between books
+replace = [['／', ' ']]   # Wikisource's mark for a line break within a verse
+[source.wikisource]
+pages = ["マタイ傳福音書(文語訳)", "マルコ傳福音書(文語訳)", "ルカ傳福音書(文語訳)", "ヨハネ傳福音書(文語訳)",
+         "使徒行傳(文語訳)", "ロマ人への書(文語訳)", "コリント人への前の書(文語訳)", "コリント人への後の書(文語訳)",
+         "ガラテヤ人への書(文語訳)", "エペソ人への書(文語訳)", "ピリピ人への書(文語訳)", "コロサイ人への書(文語訳)",
+         "テサロニケ人への前の書(文語訳)", "テサロニケ人への後の書(文語訳)", "テモテへの前の書(文語訳)", "テモテへの後の書(文語訳)",
+         "テトスへの書(文語訳)", "ピレモンへの書(文語訳)", "ヘブル人への書(文語訳)", "ヤコブの書(文語訳)",
+         "ペテロの前の書(文語訳)", "ペテロの後の書(文語訳)", "ヨハネの第一の書(文語訳)", "ヨハネの第二の書(文語訳)",
+         "ヨハネの第三の書(文語訳)", "ユダの書(文語訳)", "ヨハネの默示録(文語訳)"]
 
 [[source]]
 id = "ja-hymns"
