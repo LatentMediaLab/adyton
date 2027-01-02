@@ -453,6 +453,60 @@ drop = [' ?p\. [a-z]?\d+\b']
 prefix = "Hymns of the Atharva-Veda/Book "
 match = "/Hymn "
 
+
+[[source]]
+id = "atharvaveda-griffith-1"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "Hymns of the Atharva-Veda, vol. 1, Books II–IX"
+by = "Ralph T. H. Griffith (tr.)"
+year = "1895; 2nd ed. 1916"
+license = "Public domain"
+url = "https://archive.org/details/in.ernet.dli.2015.214774"
+notes = "The Books after the first, which is from Wikisource. OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/in.ernet.dli.2015.214774/2015.214774.The-Hymns_djvu.xml"]
+djvu_pages = [[65, 494]]
+djvu_para_min_h = 74
+drop = ['(?i)^.{0,12}\bTHE H\w{3,5}S? O[FP]\b.{0,12}$', '(?i)^.{0,25}T\w{1,3} ?A ?T\w{1,3} ?R? ?VA[- ]*V\S{2,3}A\W*\d*\s*$', '^[\[{(/|I] ?BOO[KR] [^\n]{1,8}$', '^HYMNS OF THE ATHARVA-VEDA\.?$', '^HYMN \d+\W{0,3}$', '^[\d&]+$',
+        '^[^\n]*\b(?:Rigveda|Rigved|Bigveda|Sayana|Ludwig|Whitney|Grill|Weber|Muir|Mahidhara|Panini|Benfey|Stevenson|Bloomfield)\b[^\n]*$', '^The hymn (?:has been translated|is a (?:charm|glorification|hymn|prayer))[^\n]*$', '^Translated by[^\n]*$', '^The (?:Rishi|metre) is[^\n]*$', '^(?:Digitized by|Google|Hosted by)[^\n]*$']
+replace = [['\n\n(?=[a-z])', ' '], [' {2,}', ' ']]
+
+
+[[source]]
+id = "atharvaveda-griffith-2"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "Hymns of the Atharva-Veda, vol. 2, Books X–XX"
+by = "Ralph T. H. Griffith (tr.)"
+year = "1896; 2nd ed. 1917"
+license = "Public domain"
+url = "https://archive.org/details/hymnsoftheatharv029485mbp"
+notes = "OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/hymnsoftheatharv029485mbp/hymnsoftheatharv029485mbp_djvu.xml"]
+djvu_pages = [[10, 461]]
+djvu_para_min_h = 65
+drop = ['(?i)^.{0,12}\bT\w{1,2} H\w{3,5}S? O[FP]\b.{0,12}$', '(?i)^.{0,25}T\w{1,3} ?A ?T\w{1,3} ?R? ?VA[- ]*V\S{2,3}A\W*\d*\s*$', '^[\[{(/|I] ?BOO[KR] [^\n]{1,8}$', '^HYMNS OF THE ATHARVA-VEDA\.?$', '^HYMN \d+\W{0,3}$', '^[\d&]+$',
+        '^[^\n]*\b(?:Rigveda|Rigved|Bigveda|Sayana|Ludwig|Whitney|Grill|Weber|Muir|Mahidhara|Panini|Benfey|Stevenson|Bloomfield)\b[^\n]*$', '^The hymn (?:has been translated|is a (?:charm|glorification|hymn|prayer))[^\n]*$', '^Translated by[^\n]*$', '^The (?:Rishi|metre) is[^\n]*$', '^(?:Digitized by|Google|Hosted by)[^\n]*$']
+replace = [['\n\n(?=[a-z])', ' '], [' {2,}', ' ']]
+
+
+[[source]]
+id = "samaveda-griffith"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "The Hymns of the Samaveda"
+by = "Ralph T. H. Griffith (tr.)"
+year = "1893; 2nd ed. 1907"
+license = "Public domain"
+url = "https://archive.org/details/hymnsofsmaveda00grifiala"
+notes = "OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/hymnsofsmaveda00grifiala/hymnsofsmaveda00grifiala_djvu.xml"]
+djvu_pages = [[12, 351]]
+djvu_para_min_h = 45
+drop = ['(?i)^[\W\d]*T\w{1,2} [HI]\w{3,6}S? O[FP]\W*[\[/{(]?\s*PART[^\n]*$', '(?i)^.{0,25}\bTHE SA[MUN]AVEDA\.?\s*\d*$',
+        '^[^\n]*\b(?:Rigveda|Rigved|Bigveda|Sayana|Ludwig|Whitney|Grill|Weber|Muir|Mahidhara|Panini|Benfey|Stevenson|Bloomfield)\b[^\n]*$', '^The hymn (?:has been translated|is a (?:charm|glorification|hymn|prayer))[^\n]*$', '^Translated by[^\n]*$', '^The (?:Rishi|metre) is[^\n]*$', '^(?:Digitized by|Google|Hosted by)[^\n]*$']
+replace = [['\n\n(?=[a-z])', ' '], [' {2,}', ' ']]
+
 [[source]]
 id = "yajurveda-black-keith"
 tradition = "Hinduism"
@@ -466,6 +520,64 @@ notes = "Only Kanda I is transcribed on Wikisource."
 drop = ['^[a-z] (?=\S)', '^[ivx]+\. \d+\. \d+\.$', '\[\d+\] ?', '^PRAPATHAKA [IVX]+$']
 [source.wikisource]
 pages = ["The Veda of the Black Yajus School/Kanda I"]
+
+
+[[source]]
+id = "yajurveda-black-keith-2"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "The Veda of the Black Yajus School (Taittiriya Sanhita), Kandas II–III"
+by = "Arthur Berriedale Keith (tr.)"
+year = "1914"
+license = "Public domain"
+url = "https://archive.org/details/vedaofblackyajus01keit"
+notes = "The Kandas after the first, which is from Wikisource. OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/vedaofblackyajus01keit/vedaofblackyajus01keit_djvu.xml"]
+djvu_pages = [[312, 467]]
+drop = ['^\[? ?\d{1,3}\]?$', '^\d{1,3}\] [^\n]*$', '^\[ ?[—-] ?[ivxIVX]+\. ?[\dil]+\. ?[\dil]+\.?$', '^[ivxIVX]+\. ?[\dil]+\. ?[\dil]+ ?[—-] ?\][^\n]*$', '^[ivxIVX]+\. ?[\dil]+\. ?[\dil]+\.?$',
+        '^(?:The|Miscellaneous)(?: (?:[A-Z][\w’\x27\-]*|and|of|the|to|in|for|with|on|a))+(?: [\{\(] ?continued ?\)?)?(?: \[ ?[—-][^\n]*| \[\d+)?$', '^PRAPATHAKA [IVX1]+$', '^K\S{3}A [IVX]+$']
+replace = [['^[ivxIVX]+\. [\dil]+\. [\dil]+\. ', ''], ['\[ ?[\dil]{1,2} ?\] ?', ''], ['(?<=[\w.,;:!?’)])[°¹²³⁴⁵⁶⁷⁸⁹⁰]+', ''], [' ?[®©]+', ''], ['\n\n(?=[a-z])', ' '],
+           # footnote numbers, and the letters that mark each mantra
+           ['(?<=[.,;:!?’)a-z])\d{1,2}(?=\s|$|[,.;:!?])', ''], ['(?<=[.;!?’)]) [a-z/] (?=[A-Z0O])', ' '], ['^[a-z/] (?=[A-Z0O])', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
+
+
+[[source]]
+id = "yajurveda-black-keith-3"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "The Veda of the Black Yajus School (Taittiriya Sanhita), Kandas IV–VII"
+by = "Arthur Berriedale Keith (tr.)"
+year = "1914"
+license = "Public domain"
+url = "https://archive.org/details/vedaofblackyajus02keit"
+notes = "OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/vedaofblackyajus02keit/vedaofblackyajus02keit_djvu.xml"]
+djvu_pages = [[8, 356]]
+drop = ['^\[? ?\d{1,3}\]?$', '^\d{1,3}\] [^\n]*$', '^\[ ?[—-] ?[ivxIVX]+\. ?[\dil]+\. ?[\dil]+\.?$', '^[ivxIVX]+\. ?[\dil]+\. ?[\dil]+ ?[—-] ?\][^\n]*$', '^[ivxIVX]+\. ?[\dil]+\. ?[\dil]+\.?$',
+        '^(?:The|Miscellaneous)(?: (?:[A-Z][\w’\x27\-]*|and|of|the|to|in|for|with|on|a))+(?: [\{\(] ?continued ?\)?)?(?: \[ ?[—-][^\n]*| \[\d+)?$', '^PRAPATHAKA [IVX1]+$', '^K\S{3}A [IVX]+$']
+replace = [['^[ivxIVX]+\. [\dil]+\. [\dil]+\. ', ''], ['\[ ?[\dil]{1,2} ?\] ?', ''], ['(?<=[\w.,;:!?’)])[°¹²³⁴⁵⁶⁷⁸⁹⁰]+', ''], [' ?[®©]+', ''], ['\n\n(?=[a-z])', ' '],
+           # footnote numbers, and the letters that mark each mantra
+           ['(?<=[.,;:!?’)a-z])\d{1,2}(?=\s|$|[,.;:!?])', ''], ['(?<=[.;!?’)]) [a-z/] (?=[A-Z0O])', ' '], ['^[a-z/] (?=[A-Z0O])', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
+
+
+[[source]]
+id = "yajurveda-white-griffith"
+tradition = "Hinduism"
+branch = "Vedic"
+title = "The Texts of the White Yajurveda (Vajasaneyi Samhita)"
+by = "Ralph T. H. Griffith (tr.)"
+year = "1899"
+license = "Public domain"
+url = "https://archive.org/details/textswhiteyajur01grifgoog"
+notes = "OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/textswhiteyajur01grifgoog/textswhiteyajur01grifgoog_djvu.xml"]
+djvu_pages = [[27, 336]]
+djvu_para_min_h = 55
+drop = ['(?i)^.{0,20}W\w{2,4}S? [TY7]\w{3,6}DA\W*$', '^\d+$', '(?i)^(?:T\w{1,2} T\w{3,4}S O[FP] T\w{1,2}[^\n]*|.{0,4}V\w{2,4} ?\d+\W{0,3})$', '^[\[{] ?BOO[KR] [^\n]{1,6}$',
+        '^[^\n]*\b(?:Rigveda|Rigved|Bigveda|Sayana|Ludwig|Whitney|Grill|Weber|Muir|Mahidhara|Panini|Benfey|Stevenson|Bloomfield)\b[^\n]*$', '^The hymn (?:has been translated|is a (?:charm|glorification|hymn|prayer))[^\n]*$', '^Translated by[^\n]*$', '^The (?:Rishi|metre) is[^\n]*$', '^(?:Digitized by|Google|Hosted by)[^\n]*$']
+replace = [['\n\n(?=[a-z])', ' '], [' {2,}', ' ']]
 
 [[source]]
 id = "bhagavad-gita-arnold"
@@ -493,6 +605,38 @@ gutenberg = 3283
 filter = "verse_then_commentary"
 notes = "Verses and peace chants only; the translator's commentary is left out."
 # ------------------------------------------------------------------- Buddhism
+
+
+[[source]]
+id = "upanishads-muller-1"
+tradition = "Hinduism"
+branch = "Vedanta"
+title = "The Upanishads, part 1: Chandogya, Talavakara (Kena), Aitareya-aranyaka, Kaushitaki-brahmana, Vajasaneyi-samhita (Isa)"
+by = "F. Max Müller (tr.), Sacred Books of the East"
+year = "1879"
+license = "Public domain"
+url = "https://archive.org/details/upanishads01mluoft"
+notes = "SBE vol. 1. Müller's introduction is left out. OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/upanishads01mluoft/upanishads01mluoft_djvu.xml"]
+djvu_pages = [[114, 257], [260, 266], [270, 381], [384, 420], [424, 427]]
+drop = ['^[\dIl ]*\S*-(?:UPAN|ARA)\S*\s*[\d ,.]*$', '^(?=[^\n]*\d)(?=[^\n]*(?:ADHY|PRAPA|KHA|VAL|ANUV|BRAHM|ARA|QUESTION|MU))[IVXLl1]{1,4} [A-Z][^\n]{0,45}$', '^[A-Z]$']
+replace = [['(?<=[a-z)])\d{1,2}(?=[\s,.;:!?]|$)', ''], [' ?\\(?=\s|$)', ''], [' {2,}', ' ']]
+
+
+[[source]]
+id = "upanishads-muller-2"
+tradition = "Hinduism"
+branch = "Vedanta"
+title = "The Upanishads, part 2: Katha, Mundaka, Taittiriya, Brihadaranyaka, Svetasvatara, Prasna, Maitrayana"
+by = "F. Max Müller (tr.), Sacred Books of the East"
+year = "1884"
+license = "Public domain"
+url = "https://archive.org/details/p2upanishads00mluoft"
+notes = "SBE vol. 15. Müller's introduction is left out. OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/p2upanishads00mluoft/p2upanishads00mluoft_djvu.xml"]
+djvu_pages = [[58, 81], [84, 99], [102, 126], [130, 284], [288, 324], [328, 341], [344, 403]]
+drop = ['^[\dIl ]*\S*-(?:UPAN|ARA)\S*\s*[\d ,.]*$', '^(?=[^\n]*\d)(?=[^\n]*(?:ADHY|PRAPA|KHA|VAL|ANUV|BRAHM|ARA|QUESTION|MU))[IVXLl1]{1,4} [A-Z][^\n]{0,45}$', '^[A-Z]$']
+replace = [['(?<=[a-z)])\d{1,2}(?=[\s,.;:!?]|$)', ''], [' ?\\(?=\s|$)', ''], [' {2,}', ' ']]
 
 [[source]]
 id = "pali-chanting-sujato"
@@ -595,19 +739,113 @@ pages = ["The Sikh Religion/Volume 1/Japji", "The Sikh Religion/Volume 1/The Rah
 # ------------------------------------------------------------ Zoroastrianism
 
 [[source]]
-id = "yasna-prayers-mills"
-tradition = "Zoroastrianism"
+id = "guru-granth-macauliffe-1"
+tradition = "Sikhism"
 branch = ""
-title = "Prayers from the Yasna (selections)"
-by = "L. H. Mills (tr.), in Sacred Books of the East, ed. Epiphanius Wilson"
-year = "1887; anthology 1900"
+title = "Hymns of the Granth Sahib, from The Sikh Religion, vol. 1"
+by = "Max Arthur Macauliffe (tr.)"
+year = "1909"
 license = "Public domain"
-url = "https://www.gutenberg.org/ebooks/12894"
-gutenberg = 12894
+url = "https://archive.org/details/sikhreligionitsg01unse"
+notes = "The hymns of Guru Nanak, as Macauliffe quotes them in his life of the Guru and translates after it, with the Asa ki War; his life of the Guru, introduction and notes are left out, and the Japji, Rahiras and Sohila, already in the corpus from Wikisource, are not repeated. OCR of a scan; the hymns are told from Macauliffe's own prose and notes by their smaller type: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/sikhreligionitsg01unse/sikhreligionitsg01unse_djvu.xml"]
+djvu_pages = [[96, 289], [313, 344], [356, 478]]
+djvu_size_band = [40.5, 45.5]
+drop = ['^[®^*†‡§•■]\s[^\n]*$', '^Pauri \d+$']
+replace = [['¬ ?', ''], ['(?<=[.,;:!?’\w)]) ?[®^*†‡§•■]+', ''], ['(?<=[.,;:!?’a-z)])\d{1,2}(?=\s|$)', ''], ['(?<=[.,;:!?’a-z]) \d(?=\s*$)', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
 
-start = '^SPELLS RECITED DURING THE CLEANSING'
-end = '^THE DHAMMAPADA'
-notes = "Short: the anthology prints only these prayers from the Yasna and Vendidad."
+
+[[source]]
+id = "guru-granth-macauliffe-2"
+tradition = "Sikhism"
+branch = ""
+title = "Hymns of the Granth Sahib, from The Sikh Religion, vol. 2"
+by = "Max Arthur Macauliffe (tr.)"
+year = "1909"
+license = "Public domain"
+url = "https://archive.org/details/sikhreligionitsg02unse"
+notes = "The hymns of Guru Angad, Guru Amar Das and Guru Ram Das, as Macauliffe quotes them in his lives of the Gurus and translates after them; the lives and notes are left out. OCR of a scan; the hymns are told from Macauliffe's own prose and notes by their smaller type: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/sikhreligionitsg02unse/sikhreligionitsg02unse_djvu.xml"]
+djvu_pages = [[10, 364]]
+djvu_size_band = [40.5, 45.5]
+drop = ['^[®^*†‡§•■]\s[^\n]*$', '^Pauri \d+$']
+replace = [['¬ ?', ''], ['(?<=[.,;:!?’\w)]) ?[®^*†‡§•■]+', ''], ['(?<=[.,;:!?’a-z)])\d{1,2}(?=\s|$)', ''], ['(?<=[.,;:!?’a-z]) \d(?=\s*$)', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
+
+
+[[source]]
+id = "guru-granth-macauliffe-3"
+tradition = "Sikhism"
+branch = ""
+title = "Hymns of the Granth Sahib, from The Sikh Religion, vol. 3"
+by = "Max Arthur Macauliffe (tr.)"
+year = "1909"
+license = "Public domain"
+url = "https://archive.org/details/sikhreligionitsg03unse"
+notes = "The hymns of Guru Arjan, with the Sukhmani, as Macauliffe quotes them in his life of the Guru and translates after it; the life and notes are left out. OCR of a scan; the hymns are told from Macauliffe's own prose and notes by their smaller type: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/sikhreligionitsg03unse/sikhreligionitsg03unse_djvu.xml"]
+djvu_pages = [[10, 459]]
+djvu_size_band = [40.5, 45.5]
+drop = ['^[®^*†‡§•■]\s[^\n]*$', '^Pauri \d+$']
+replace = [['¬ ?', ''], ['(?<=[.,;:!?’\w)]) ?[®^*†‡§•■]+', ''], ['(?<=[.,;:!?’a-z)])\d{1,2}(?=\s|$)', ''], ['(?<=[.,;:!?’a-z]) \d(?=\s*$)', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
+
+
+[[source]]
+id = "guru-granth-macauliffe-4"
+tradition = "Sikhism"
+branch = ""
+title = "Hymns of the Granth Sahib, from The Sikh Religion, vol. 4"
+by = "Max Arthur Macauliffe (tr.)"
+year = "1909"
+license = "Public domain"
+url = "https://archive.org/details/sikhreligionitsg04unse"
+notes = "The hymns and sloks of Guru Teg Bahadur, and the Gurus' hymns quoted in the lives of the sixth to ninth Gurus; the lives, notes and Bhai Gur Das's analysis of Sikhism are left out. OCR of a scan; the hymns are told from Macauliffe's own prose and notes by their smaller type: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/sikhreligionitsg04unse/sikhreligionitsg04unse_djvu.xml"]
+djvu_pages = [[10, 253], [290, 440]]
+djvu_size_band = [40.5, 45.5]
+drop = ['^[®^*†‡§•■]\s[^\n]*$', '^Pauri \d+$']
+replace = [['¬ ?', ''], ['(?<=[.,;:!?’\w)]) ?[®^*†‡§•■]+', ''], ['(?<=[.,;:!?’a-z)])\d{1,2}(?=\s|$)', ''], ['(?<=[.,;:!?’a-z]) \d(?=\s*$)', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
+
+
+[[source]]
+id = "guru-granth-macauliffe-5"
+tradition = "Sikhism"
+branch = ""
+title = "Compositions of Guru Gobind Singh (the Dasam Granth), from The Sikh Religion, vol. 5"
+by = "Max Arthur Macauliffe (tr.)"
+year = "1909"
+license = "Public domain"
+url = "https://archive.org/details/sikhreligionitsg05unse"
+notes = "Guru Gobind Singh's own compositions, gathered by the Sikhs in the Dasam Granth, as Macauliffe quotes them in his life of the Guru and translates after it; the life, notes and the appendix on the musical measures are left out. OCR of a scan; the hymns are told from Macauliffe's own prose and notes by their smaller type: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/sikhreligionitsg05unse/sikhreligionitsg05unse_djvu.xml"]
+djvu_pages = [[10, 111], [114, 349]]
+djvu_size_band = [40.5, 45.5]
+drop = ['^[®^*†‡§•■]\s[^\n]*$', '^Pauri \d+$']
+replace = [['¬ ?', ''], ['(?<=[.,;:!?’\w)]) ?[®^*†‡§•■]+', ''], ['(?<=[.,;:!?’a-z)])\d{1,2}(?=\s|$)', ''], ['(?<=[.,;:!?’a-z]) \d(?=\s*$)', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
+
+
+[[source]]
+id = "guru-granth-macauliffe-6"
+tradition = "Sikhism"
+branch = ""
+title = "Hymns of the Bhagats in the Granth Sahib, from The Sikh Religion, vol. 6"
+by = "Max Arthur Macauliffe (tr.)"
+year = "1909"
+license = "Public domain"
+url = "https://archive.org/details/sikhreligionitsg06unse"
+notes = "The hymns of the Bhagats in the Granth, from Jaidev and Namdev to Kabir, Rav Das and Farid; Macauliffe's lives of them, which quote later legend, his notes, and Mira Bai, who is not in the Granth, are left out. OCR of a scan; the hymns are told from Macauliffe's own prose and notes by their smaller type: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/sikhreligionitsg06unse/sikhreligionitsg06unse_djvu.xml"]
+djvu_pages = [[23, 24], [49, 132], [153, 327], [332, 352], [403, 431]]  # the hymns; the lives of Namdev, Kabir, Rav Das and Farid, which quote later legend, and Mira Bai, who is not in the Granth, are left out
+djvu_size_band = [40.5, 45.5]
+drop = ['^[®^*†‡§•■]\s[^\n]*$', '^Pauri \d+$']
+replace = [['¬ ?', ''], ['(?<=[.,;:!?’\w)]) ?[®^*†‡§•■]+', ''], ['(?<=[.,;:!?’a-z)])\d{1,2}(?=\s|$)', ''], ['(?<=[.,;:!?’a-z]) \d(?=\s*$)', ''],
+           ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O '], ['^1 (?=[a-z])', 'I '], ['(?<=[a-z]) [1-9](?= [a-z])', ''], [' {2,}', ' ']]
+
+
 [[source]]
 id = "visperad-mills"
 tradition = "Zoroastrianism"
@@ -623,6 +861,29 @@ skip_classes = ["NOTE"]
 br_paragraph = true  # <BR> ends each verse; the source wraps its lines
 drop = ['^(Home|Contents|Prev|Next|Glossary|Avesta|Avestan\]?|[a-z]+\d*sbe|Avesta -- Zoroastrian Archives|Go to \[.*|\|.*|NOTES:?|Notes:?)$',
         '^(Translated by|Digitized by|I have normalized|Note:|\(From Sacred Books).*$', '^\d+\.$', '^(American Edition, )?1898\.\)$']
+
+
+[[source]]
+id = "gathas-mills"
+tradition = "Zoroastrianism"
+branch = ""
+title = "The Gathas (Yasna 28–34, 43–51, 53)"
+by = "L. H. Mills (tr.), SBE vol. 31"
+year = "1887"
+license = "Public domain"
+url = "https://archive.org/details/zendavesta03darm"
+notes = "Zarathushtra's own hymns to Ahura Mazda, which the avesta.org Yasna gives only in a later translation. Mills's notes and commentary are left out. OCR of a scan, with the footnotes removed by type size: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/zendavesta03darm/zendavesta03darm_djvu.xml"]
+djvu_pages = [[53, 245]]
+djvu_para_min_h = 46
+drop = ['^THE GATHA.*$', '^\((?:VOHU|SPEN)[^\n]*$', '^TOI\S*\)\)\.$', '^YASNA [XLVI]+[.,][^\n]*$', '^[\d ]+THE GATHAS\.$',
+        '^(?:The Wail of the Kine|The Doctrine of Dualism|The Progress and Struggles|Reverses|Prayers, Hopes, and Self|Questions asked of Ahura|Anticipated Struggles|and other chiefs\.|Instructions and Appeals|Faithful\.$|\(verse 1\)|Voc\. with)[^\n]*$',
+        '^\d (?:Or,|Verbatim|Compare)[^\n]*$', '^\(lament\)[^\n]*$', '^The text literally[^\n]*$', '^\(That rival-monarch[^\n]*$',
+        '^(?:\[SO c|M H|\[3i\] I|da\^a-gva\.)$']
+replace = [['^\[(?:3[01i]|SO|30)\]? ?[A-Z] ', ''], ['^(\d) (\d) ?\. ', '\1\2. '], ['^Translation\. ', ''],
+           ['^Y\. [XLVI]+, \d+\.? ?\\? ?', ''],
+           ['(?<=[A-Za-z)\]!?])\d{1,2}(?=[\s,.;:!?)\]’]|$)', ''], ['(?<=[A-Za-z)\]!?]) \d{1,2}(?=[\s,.;:!?)\]]|$)', ''],
+           ['(?<=[a-z)]) [x*°■](?=[\s,.;:!?)]|$)', ''], [' {2,}', ' ']]
 
 [[source]]
 id = "yasna-mills"
@@ -1208,6 +1469,24 @@ notes = "The two revelations in which the divine Mind speaks to the seeker, with
 # its Japanese copyright had ended by 1996.
 
 # ------------------------------------------------------------------- Shinto
+
+
+[[source]]
+id = "hermetica-mead-2"
+tradition = "Hermeticism"
+branch = ""
+title = "The rest of the Corpus Hermeticum, and the Perfect Sermon (Asclepius)"
+by = "G. R. S. Mead (tr.), Thrice-Greatest Hermes, vol. 2"
+year = "1906"
+license = "Public domain"
+url = "https://archive.org/details/thricegreatesthe02hermuoft"
+notes = "The sermons of Hermes to Tat, Asclepius and Ammon besides the two already in the corpus; Mead's commentaries and notes, set in smaller type, are left out. OCR of a scan: expect misread words. From January 2027 the corpus takes in full every book a tradition holds to be of divine origin, narrative and law included."
+urls = ["https://archive.org/download/thricegreatesthe02hermuoft/thricegreatesthe02hermuoft_djvu.xml"]
+djvu_pages = [[73, 233], [249, 405]]
+djvu_size_band = [55.5, 75]  # the sermons; Mead's commentary is set smaller, his notes smaller still
+drop = ['^COMMENT\S*(?: ?—)?$', '^C\w{3,5} H\w{2,6}ETICUM[^\n]*$', '^\(Text ?:[^\n]*$', '(?i)^\d+ thrice.{0,3}greatest hermes$', '^\*+$',
+        '^\d{1,2}(?: \d)?[.,] (?=\S)', '^[IVXL]+$', '^\(THE title only[^\n]*$', '^THE GENERAL SERMON$', '^compare \d+\.$', '^\d [A-Z][a-z]+\., [^\n]*$']
+replace = [['\^', ''], ['\bTaL\b', 'Tat.'], ['(?<=[.,;:!?’a-z\]])\d{1,2}(?=\s|$)', ''], ['(?:^|(?<=[\s‘“(]))0 (?=[A-Za-z])', 'O ']]
 
 [[source]]
 id = "ja-norito"

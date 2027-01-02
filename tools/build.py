@@ -288,8 +288,14 @@ def from_html_files(src: dict, raw: Path) -> str:
     return "\n\n".join(parts)
 
 
+TYPE_WORD = re.compile(r"^(?=.*[bdfhklt]|.*[A-Z])[A-IK-PR-Za-fh-ik-or-xz]{2,}$")  # no descenders
+
+
 def djvu_lines(obj) -> list[dict]:
-    """One OCR page's lines: text, top edge, median word height, and paragraph number."""
+    """One OCR page's lines: text, top edge, median word height, paragraph number, and the
+    type size: the median height of the line's words that have a tall letter and no
+    descender or punctuation, whose boxes run from the ascender to the baseline (None when
+    the line has no such word)."""
     lines = []
     for pn, para in enumerate(obj.iter("PARAGRAPH")):
         for ln in para.iter("LINE"):
@@ -298,8 +304,10 @@ def djvu_lines(obj) -> list[dict]:
             if not boxes or not any(words):
                 continue
             heights = sorted(b[1] - b[3] for b in boxes)  # coords: left, bottom, right, top
+            sizes = sorted(b[1] - b[3] for w, b in zip(words, boxes) if TYPE_WORD.match(w))
             lines.append({"text": " ".join(w for w in words if w), "para": pn,
-                          "top": min(b[3] for b in boxes), "h": heights[len(heights) // 2]})
+                          "top": min(b[3] for b in boxes), "h": heights[len(heights) // 2],
+                          "size": sizes[len(sizes) // 2] if sizes else None})
     return lines
 
 
@@ -321,6 +329,31 @@ def from_djvu_xml(src: dict, raw: Path) -> str:
     objects = list(root.iter("OBJECT"))
     ranges = src.get("djvu_pages", [[0, len(objects) - 1]])
     pages = [djvu_lines(objects[i]) for a, b, *step in ranges for i in range(a, b + 1, *step)]
+    if "djvu_para_min_h" in src:
+        # books that set the text in larger type than the translator's summaries and notes
+        # (Mills's Gathas): keep only the paragraphs whose median word height, in the scan's
+        # pixels, reaches this
+        def tall(pg: list[dict]) -> list[dict]:
+            med = {p: statistics.median(l["h"] for l in pg if l["para"] == p) for p in {l["para"] for l in pg}}
+            return [l for l in pg if med[l["para"]] >= src["djvu_para_min_h"]]
+        pages = [tall(pg) for pg in pages]
+    if "djvu_size_band" in src:
+        # books that quote the scripture in a smaller type than their own narrative, and set
+        # their notes smaller still (Macauliffe's lives of the Gurus): keep only the
+        # paragraphs whose type size lies in [low, high]; a paragraph with no measurable
+        # word goes with the one before it
+        low, high = src["djvu_size_band"]
+
+        def in_band(pg: list[dict]) -> list[dict]:
+            keep, out = False, []
+            for p in sorted({l["para"] for l in pg}):
+                ls = [l for l in pg if l["para"] == p]
+                sizes = [l["size"] for l in ls if l["size"]]
+                if sizes:
+                    keep = low <= statistics.median(sizes) <= high
+                out += ls if keep else []
+            return out
+        pages = [in_band(pg) for pg in pages]
     heights = sorted(l["h"] for pg in pages for l in pg)
     h_body = heights[int(0.75 * (len(heights) - 1))]  # footnotes are many; body type is the larger
     gap_body = statistics.median(b["top"] - a["top"] for pg in pages for a, b in zip(pg, pg[1:])

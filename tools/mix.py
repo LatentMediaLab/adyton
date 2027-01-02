@@ -119,7 +119,7 @@ def ocr_sources() -> set[str]:
     """Sources whose text is OCR: National Diet Library scans and archive.org djvu text."""
     manifest = tomllib.loads((CORPUS / "sources.toml").read_text(encoding="utf-8"))
     return {s["id"] for s in manifest["source"]
-            if "ndl" in s or any(u.endswith("_djvu.txt") for u in s.get("urls", []))}
+            if "ndl" in s or any(u.endswith(("_djvu.txt", "_djvu.xml")) for u in s.get("urls", []))}
 
 
 def token_counter(tokenizer: str | None):

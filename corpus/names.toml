@@ -23,6 +23,8 @@ gods = [
   "Heracles", "Man-Shepherd", "Poemandres", "Pimander", "Trismegistus",
   # found in the round 3 pool after the blind ratings (Dhu'l-Qarneyn, December 2026)
   "Brahm", "Baal", "Mara", "Māra", "Satan", "Iblis", "Gabriel",
+  # the other traditions' books: the Vedas, the Upanishads, the Gathas, the Hermetica and the Granth (January 2027)
+  "Prajapati", "Maruts", "Marut", "Vayu", "Adityas", "Aditya", "Devas", "Asvins", "Aditi", "Visnu", "Brihaspati", "Brhaspati", "Savitr", "Vasus", "Rudras", "Raksases", "Rakshasas", "Vritra", "Vrtra", "Sarasvati", "Surya", "Pavamana", "Jatavedas", "Maghavan", "Pusan", "Pushan", "Tvashtar", "Tvastr", "Aryaman", "Parjanya", "Apsarases", "Gandharva", "Gandharvas", "Vaisvanara", "Asura", "Nirrti", "Visvakarman", "Mrityu", "Purusha", "Krishan", "Shiv", "Rama", "Narayan", "Madho", "Chandi", "Bhawani", "Durga", "Wahguru", "Aramaiti", "Ameshospends", "Haurvatat", "Ameretatat", "Asclepius", "Agathodaimon",
 ]
 people = [
   "Muhammad", "Mohammed", "Moses", "Abraham", "Noah", "David", "Solomon", "Mary", "Zachariah", "Elijah",
@@ -46,6 +48,8 @@ people = [
   "Judith", "Holofernes", "Antiochus", "Nicanor", "Maccabeus", "Machabeus", "Abner", "Balaam", "Mordecai", "Mardochai",
   "Esther", "Abram", "Laban", "Herod", "Pilate", "Cyrus", "Ezra", "Esdras", "Nehemiah", "Samson", "Gideon",
   "Sraosha", "Sraosho", "Yima",
+  # the other traditions' books: the Vedas, the Upanishads, the Gathas, the Hermetica and the Granth (January 2027)
+  "Angiras", "Angirases", "Atharvan", "Manu", "Rishi", "Rishis", "Kabir", "Namdev", "Farid", "Angad", "Arjan", "Gobind", "Teg Bahadur", "Amar Das", "Ram Das", "Rav Das", "Jaidev", "Trilochan", "Ramanand", "Parmanand", "Bhikan", "Zarathustra", "Vishtaspa", "Frashaostra", "Frashaoshtra", "Jamaspa", "Gamaspa", "Saoshyant", "Saoshyans",
 ]
 # names that are also ordinary words (a lot, a job): matched only with their capital
 cased = ["Lot", "Job", "Hud"]
@@ -58,10 +62,14 @@ scriptures = [
   "Koran", "Quran", "Qur'an", "Veda", "Vedas", "Vedic", "Upanishad", "Upanishads", "Gita", "Torah",
   "Gospel", "Bible", "Psalter", "Sutra", "Sutras", "Avesta", "Gathas", "Shastras", "Granth",
   "Gai'wiio'", "Gai'wiio", "Bhagavad-gita", "Ecclesiasticus", "Apocrypha",
+  # the other traditions' books: the Vedas, the Upanishads, the Gathas, the Hermetica and the Granth (January 2027)
+  "Veds", "Saman", "Samans", "Yajus", "Vedanta", "Simritis", "Shastars", "Purans", "Rigveda",
 ]
 roles = [
   "Brahmin", "Brahmins", "Brahmana", "bhikkhu", "bhikkhus", "Sangha", "Levite", "Levites", "rabbi", "imam",
   "Messiah", "apostle", "apostles", "Saṅgha", "Yogi", "Yogis",
+  # the other traditions' books: the Vedas, the Upanishads, the Gathas, the Hermetica and the Granth (January 2027)
+  "Hotar", "Hotr", "Adhvaryu", "Guru", "Gurus", "Jogi", "Jogis", "Sidhs", "Qazi", "Mulla", "Karpans", "Kavis", "Khalsa",
 ]
 places = ["Israel", "Zion", "Jerusalem", "Mecca", "Sinai", "Kurukshetra", "Shravasti", "Benares", "Delphi",
           "Olympus", "Honon'diont", "Eden", "Makka", "Ka'bah", "Al-Madinah", "Yathrib", "Jordan", "Sodom"]
@@ -87,6 +95,8 @@ terms = [
   # the whole books of divine origin (January 2027)
   "Druj", "Daeva", "Daevas", "Nasu", "Fravashi", "Fravashis", "Angra", "Mainyu", "Yasna", "Vendidad", "Ahuna",
   "Cherubim", "Baptist",
+  # the other traditions' books: the Vedas, the Upanishads, the Gathas, the Hermetica and the Granth (January 2027)
+  "Stoma", "Gayatri", "Svaha", "Agnistoma", "Garhapatya", "Ahavaniya", "Svarga", "Pitrs", "Atman", "Maya", "Vohu", "Manah", "Khshathra", "Musalmans",
 ]
 
 [ja]
